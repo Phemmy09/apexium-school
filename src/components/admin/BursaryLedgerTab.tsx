@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Wifi, WifiOff, RefreshCw, Printer } from 'lucide-react';
 import {
   createFeeStructureAction,
@@ -76,7 +76,18 @@ export function BursaryLedgerTab({
   inventory: InventoryItemRow[];
 }) {
   const [subTab, setSubTab] = useState<'overview' | 'fees' | 'invoices' | 'expenses' | 'requisitions' | 'inventory'>('overview');
-  const [isOnline, setIsOnline] = useState(true);
+  const isOnline = useSyncExternalStore(
+    (onStoreChange) => {
+      window.addEventListener('online', onStoreChange);
+      window.addEventListener('offline', onStoreChange);
+      return () => {
+        window.removeEventListener('online', onStoreChange);
+        window.removeEventListener('offline', onStoreChange);
+      };
+    },
+    () => navigator.onLine,
+    () => true
+  );
   const [offlineQueue, setOfflineQueue] = useState<OfflineBursaryEntry[]>([]);
   const [syncing, setSyncing] = useState(false);
   const [feedback, setFeedback] = useState('');
@@ -136,20 +147,15 @@ export function BursaryLedgerTab({
   }
 
   useEffect(() => {
-    setIsOnline(typeof navigator !== 'undefined' ? navigator.onLine : true);
-    refreshQueue();
+    void listOfflineEntries(schoolId).then(setOfflineQueue);
 
     const handleOnline = () => {
-      setIsOnline(true);
-      syncPendingEntries();
+      void syncPendingEntries();
     };
-    const handleOffline = () => setIsOnline(false);
 
     window.addEventListener('online', handleOnline);
-    window.addEventListener('offline', handleOffline);
     return () => {
       window.removeEventListener('online', handleOnline);
-      window.removeEventListener('offline', handleOffline);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [schoolId]);

@@ -15,8 +15,13 @@ export async function middleware(request: NextRequest) {
   const cleanHost = host.split(':')[0]?.toLowerCase() ?? '';
   const platformDomain = getPublicEnv().NEXT_PUBLIC_PLATFORM_DOMAIN.split(':')[0]?.toLowerCase() ?? '';
 
-  // Direct access to platform root (e.g., localhost:3000 or platformdomain.com)
-  if (!cleanHost || cleanHost === platformDomain || cleanHost === 'localhost' || cleanHost === '127.0.0.1') {
+  // Direct access to platform root (e.g., localhost:3000, platformdomain.com, or *.vercel.app deployment URLs)
+  const isPlatformRoot =
+    !cleanHost ||
+    cleanHost === platformDomain ||
+    cleanHost === 'localhost' ||
+    cleanHost === '127.0.0.1';
+  if (isPlatformRoot) {
     return NextResponse.next();
   }
 
@@ -26,6 +31,11 @@ export async function middleware(request: NextRequest) {
     const rewriteUrl = request.nextUrl.clone();
     rewriteUrl.pathname = `/s/${subSlug}${pathname === '/' ? '' : pathname}`;
     return NextResponse.rewrite(rewriteUrl);
+  }
+
+  // Treat Vercel deployment/preview URLs as platform root so deployments never 404 before custom DNS is attached
+  if (cleanHost.endsWith('.vercel.app')) {
+    return NextResponse.next();
   }
 
   // Custom domain lookup via Supabase REST API (Edge-compatible, short cache)

@@ -764,7 +764,8 @@ class LocalPreviewQueryBuilder {
     this.tableName = tableName;
   }
 
-  select(_cols = '*') {
+  select(cols = '*') {
+    void cols;
     return this;
   }
 
