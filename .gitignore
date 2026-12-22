@@ -1,0 +1,16 @@
+node_modules/
+.next/
+out/
+.env
+.env.local
+.env.*.local
+.local-preview-db/
+screenshots/
+/*.jpeg
+/*.png
+/*.jpg
+playwright-report/
+test-results/
+coverage/
+*.tsbuildinfo
+*.log

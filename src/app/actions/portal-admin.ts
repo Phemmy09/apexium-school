@@ -1,0 +1,594 @@
+'use server';
+
+import crypto from 'node:crypto';
+import { revalidatePath } from 'next/cache';
+import { getStaffContext } from '@/lib/auth/session';
+import { getDbForSchool } from '@/lib/tenant/db';
+import { getLedgerService } from '@/lib/ledger';
+import { sanitizePlainText } from '@/lib/security/sanitize';
+import { normalizeNigerianPhone } from '@/lib/format';
+import { writeAuditLog } from '@/lib/security/audit';
+import type { ActionResult, PortalOtherToggles } from '@/types/database';
+import type { InventoryItemRow, ExpenseRow } from '@/lib/ledger/types';
+
+function computeGrade(score: number): { grade: string; remark: string } {
+  if (score >= 70) return { grade: 'A', remark: 'Excellent' };
+  if (score >= 60) return { grade: 'B', remark: 'Very Good' };
+  if (score >= 50) return { grade: 'C', remark: 'Credit' };
+  if (score >= 40) return { grade: 'D', remark: 'Pass' };
+  return { grade: 'F', remark: 'Needs Support' };
+}
+
+export async function addStudentAction(input: {
+  admission_number?: string;
+  first_name: string;
+  last_name: string;
+  gender: 'Female' | 'Male';
+  section: string;
+  class_name: string;
+  arm_name?: string;
+  guardian_name?: string;
+  guardian_phone?: string;
+  guardian_email?: string;
+}): Promise<ActionResult<{ id: string; admission_number: string }>> {
+  const staff = await getStaffContext();
+  if (!staff || !['owner', 'bursar', 'editor'].includes(staff.role)) {
+    return { ok: false, error: { code: 'FORBIDDEN', message: 'Staff write access required.' } };
+  }
+
+  const { client, schoolId } = await getDbForSchool(staff.schoolId);
+  const admNo = (input.admission_number?.trim() || `GTS-${new Date().getFullYear()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`).toUpperCase();
+  const qrToken = `QR-${admNo}`;
+  const phone = input.guardian_phone ? normalizeNigerianPhone(input.guardian_phone) : '';
+
+  const { data, error } = await client
+    .from('students')
+    .insert({
+      school_id: schoolId,
+      admission_number: admNo,
+      first_name: sanitizePlainText(input.first_name, 100),
+      last_name: sanitizePlainText(input.last_name, 100),
+      gender: input.gender,
+      section: sanitizePlainText(input.section, 100),
+      class_name: sanitizePlainText(input.class_name, 60),
+      arm_name: sanitizePlainText(input.arm_name || 'A', 20),
+      guardian_name: sanitizePlainText(input.guardian_name || '', 120),
+      guardian_phone: phone,
+      guardian_email: sanitizePlainText(input.guardian_email || '', 160),
+      qr_token: qrToken,
+      attendance_restricted: false,
+      status: 'active',
+    })
+    .select('id, admission_number')
+    .single();
+
+  if (error || !data) {
+    return { ok: false, error: { code: 'DB_ERROR', message: 'Could not add student.' } };
+  }
+
+  await writeAuditLog({
+    schoolId,
+    actorUserId: staff.userId,
+    action: 'student.created',
+    targetTable: 'students',
+    targetId: String(data.id),
+  });
+
+  revalidatePath('/admin');
+  return { ok: true, data: { id: String(data.id), admission_number: String(data.admission_number) } };
+}
+
+export async function toggleStudentAttendanceRestrictionAction(
+  studentId: string,
+  restricted: boolean
+): Promise<ActionResult<{ updated: boolean }>> {
+  const staff = await getStaffContext();
+  if (!staff || !['owner', 'editor'].includes(staff.role)) {
+    return { ok: false, error: { code: 'FORBIDDEN', message: 'Admin/Editor access required.' } };
+  }
+
+  const { client, schoolId } = await getDbForSchool(staff.schoolId);
+  await client
+    .from('students')
+    .update({ attendance_restricted: restricted })
+    .eq('id', studentId)
+    .eq('school_id', schoolId);
+
+  revalidatePath('/admin');
+  return { ok: true, data: { updated: true } };
+}
+
+export async function saveStudentScoreAction(input: {
+  student_id: string;
+  term_id: string;
+  subject_id: string;
+  ca1_score: number;
+  ca2_score: number;
+  exam_score: number;
+  teacher_comment?: string;
+  principal_comment?: string;
+}): Promise<ActionResult<{ total: number; grade: string }>> {
+  const staff = await getStaffContext();
+  if (!staff || !['owner', 'editor'].includes(staff.role)) {
+    return { ok: false, error: { code: 'FORBIDDEN', message: 'Teacher/Admin access required.' } };
+  }
+
+  const ca1 = Math.max(0, Math.min(40, Math.trunc(input.ca1_score)));
+  const ca2 = Math.max(0, Math.min(40, Math.trunc(input.ca2_score)));
+  const exam = Math.max(0, Math.min(100, Math.trunc(input.exam_score)));
+  const total = ca1 + ca2 + exam;
+  const { grade, remark } = computeGrade(total);
+
+  const { client, schoolId } = await getDbForSchool(staff.schoolId);
+  const { error } = await client.from('student_scores').upsert(
+    {
+      school_id: schoolId,
+      student_id: input.student_id,
+      term_id: input.term_id,
+      subject_id: input.subject_id,
+      ca1_score: ca1,
+      ca2_score: ca2,
+      exam_score: exam,
+      total_score: total,
+      grade,
+      remark,
+      teacher_comment: sanitizePlainText(input.teacher_comment || '', 300),
+      principal_comment: sanitizePlainText(input.principal_comment || '', 300),
+    },
+    { onConflict: 'school_id,student_id,term_id,subject_id' }
+  );
+
+  if (error) return { ok: false, error: { code: 'DB_ERROR', message: 'Could not save student score.' } };
+  revalidatePath('/admin');
+  return { ok: true, data: { total, grade } };
+}
+
+export async function saveAutoCommentBandAction(input: {
+  id?: string;
+  min_score: number;
+  max_score: number;
+  next_term_bill_note: string;
+  class_teacher_comment: string;
+  principal_comment: string;
+}): Promise<ActionResult<{ saved: boolean }>> {
+  const staff = await getStaffContext();
+  if (!staff || !['owner', 'editor'].includes(staff.role)) {
+    return { ok: false, error: { code: 'FORBIDDEN', message: 'Owner/Editor access required.' } };
+  }
+
+  const { client, schoolId } = await getDbForSchool(staff.schoolId);
+  await client.from('result_auto_comments').upsert(
+    {
+      ...(input.id ? { id: input.id } : {}),
+      school_id: schoolId,
+      min_score: Math.max(0, Math.min(100, Math.trunc(input.min_score))),
+      max_score: Math.max(0, Math.min(100, Math.trunc(input.max_score))),
+      next_term_bill_note: sanitizePlainText(input.next_term_bill_note, 300),
+      class_teacher_comment: sanitizePlainText(input.class_teacher_comment, 300),
+      principal_comment: sanitizePlainText(input.principal_comment, 300),
+    },
+    { onConflict: 'school_id,min_score,max_score' }
+  );
+
+  revalidatePath('/admin');
+  return { ok: true, data: { saved: true } };
+}
+
+export async function generateResultPinsAction(
+  termId: string,
+  count: number
+): Promise<ActionResult<{ pins: string[] }>> {
+  const staff = await getStaffContext();
+  if (!staff || !['owner', 'bursar'].includes(staff.role)) {
+    return { ok: false, error: { code: 'FORBIDDEN', message: 'Owner or Bursar required.' } };
+  }
+
+  const safeCount = Math.max(1, Math.min(50, Math.trunc(count)));
+  const { client, schoolId } = await getDbForSchool(staff.schoolId);
+  const rows = Array.from({ length: safeCount }, () => ({
+    school_id: schoolId,
+    term_id: termId,
+    pin_code: `GTS-PIN-${crypto.randomBytes(3).toString('hex').toUpperCase()}`,
+    usage_count: 0,
+    max_uses: 5,
+    is_active: true,
+  }));
+
+  await client.from('result_access_pins').insert(rows);
+  revalidatePath('/admin');
+  return { ok: true, data: { pins: rows.map((r) => r.pin_code) } };
+}
+
+export async function toggleUseResultPinsAction(usePins: boolean): Promise<ActionResult<{ updated: boolean }>> {
+  const staff = await getStaffContext();
+  if (!staff || staff.role !== 'owner') {
+    return { ok: false, error: { code: 'FORBIDDEN', message: 'Owner access required.' } };
+  }
+  const { client, schoolId } = await getDbForSchool(staff.schoolId);
+  await client.from('school_settings').update({ use_result_pins: usePins }).eq('school_id', schoolId);
+  revalidatePath('/admin');
+  return { ok: true, data: { updated: true } };
+}
+
+export async function createCbtAssessmentAction(input: {
+  title: string;
+  kind: 'cbt' | 'assignment';
+  class_name: string;
+  subject_name: string;
+  duration_minutes: number;
+  questions: Array<{ prompt: string; options: [string, string, string, string]; correct_index: number }>;
+}): Promise<ActionResult<{ id: string }>> {
+  const staff = await getStaffContext();
+  if (!staff || !['owner', 'editor'].includes(staff.role)) {
+    return { ok: false, error: { code: 'FORBIDDEN', message: 'Teacher/Admin access required.' } };
+  }
+
+  const { client, schoolId } = await getDbForSchool(staff.schoolId);
+  const { data: assessment, error } = await client
+    .from('cbt_assessments')
+    .insert({
+      school_id: schoolId,
+      title: sanitizePlainText(input.title, 180),
+      kind: input.kind,
+      class_name: sanitizePlainText(input.class_name, 60),
+      subject_name: sanitizePlainText(input.subject_name, 100),
+      duration_minutes: Math.max(5, Math.min(240, Math.trunc(input.duration_minutes))),
+      status: 'published',
+      created_by: staff.userId,
+    })
+    .select('id')
+    .single();
+
+  if (error || !assessment) {
+    return { ok: false, error: { code: 'DB_ERROR', message: 'Failed to create CBT assessment.' } };
+  }
+
+  if (input.questions.length > 0) {
+    await client.from('cbt_questions').insert(
+      input.questions.map((q, idx) => ({
+        school_id: schoolId,
+        assessment_id: assessment.id,
+        prompt: sanitizePlainText(q.prompt, 1500),
+        options: q.options,
+        correct_index: q.correct_index,
+        marks: 2,
+        sort_order: idx + 1,
+      }))
+    );
+  }
+
+  revalidatePath('/admin');
+  return { ok: true, data: { id: String(assessment.id) } };
+}
+
+export async function createElearningLessonAction(input: {
+  title: string;
+  class_name: string;
+  subject_name: string;
+  content_body: string;
+  video_url?: string;
+  access_pin?: string;
+}): Promise<ActionResult<{ id: string }>> {
+  const staff = await getStaffContext();
+  if (!staff || !['owner', 'editor'].includes(staff.role)) {
+    return { ok: false, error: { code: 'FORBIDDEN', message: 'Teacher/Admin access required.' } };
+  }
+
+  const { client, schoolId } = await getDbForSchool(staff.schoolId);
+  const { data, error } = await client
+    .from('elearning_lessons')
+    .insert({
+      school_id: schoolId,
+      title: sanitizePlainText(input.title, 180),
+      class_name: sanitizePlainText(input.class_name, 60),
+      subject_name: sanitizePlainText(input.subject_name, 100),
+      content_body: sanitizePlainText(input.content_body, 5000),
+      video_url: sanitizePlainText(input.video_url || '', 300),
+      access_pin: sanitizePlainText(input.access_pin || '', 24),
+      watch_count: 0,
+      status: 'published',
+      created_by: staff.userId,
+    })
+    .select('id')
+    .single();
+
+  if (error || !data) {
+    return { ok: false, error: { code: 'DB_ERROR', message: 'Could not publish e-learning lesson.' } };
+  }
+
+  revalidatePath('/admin');
+  return { ok: true, data: { id: String(data.id) } };
+}
+
+export async function recordAttendanceScanAction(input: {
+  person_type: 'staff' | 'student';
+  person_id: string;
+  person_name: string;
+  class_name: string;
+  status: 'on_time' | 'late' | 'absent' | 'early_leaver';
+  method?: 'qr' | 'manual' | 'offline_sync';
+}): Promise<ActionResult<{ recorded: boolean }>> {
+  const staff = await getStaffContext();
+  if (!staff || !['owner', 'editor'].includes(staff.role)) {
+    return { ok: false, error: { code: 'FORBIDDEN', message: 'Staff access required.' } };
+  }
+
+  const { client, schoolId } = await getDbForSchool(staff.schoolId);
+  const today = new Date().toISOString().slice(0, 10);
+  const nowIso = new Date().toISOString();
+
+  await client.from('attendance_logs').upsert(
+    {
+      school_id: schoolId,
+      person_type: input.person_type,
+      person_id: input.person_id,
+      person_name: sanitizePlainText(input.person_name, 140),
+      class_name: sanitizePlainText(input.class_name, 60),
+      attendance_date: today,
+      time_in: input.status === 'absent' ? null : nowIso,
+      time_out: input.status === 'early_leaver' ? nowIso : null,
+      status: input.status,
+      method: input.method ?? 'qr',
+      sync_status: 'synced',
+    },
+    { onConflict: 'school_id,person_type,person_id,attendance_date' }
+  );
+
+  revalidatePath('/admin');
+  return { ok: true, data: { recorded: true } };
+}
+
+export async function addControlPanelItemAction(
+  kind: 'class' | 'subject' | 'classroom',
+  payload: { name: string; secondary?: string }
+): Promise<ActionResult<{ id: string }>> {
+  const staff = await getStaffContext();
+  if (!staff || staff.role !== 'owner') {
+    return { ok: false, error: { code: 'FORBIDDEN', message: 'Owner access required.' } };
+  }
+
+  const { client, schoolId } = await getDbForSchool(staff.schoolId);
+  if (kind === 'class') {
+    const { data } = await client
+      .from('school_classes')
+      .insert({
+        school_id: schoolId,
+        name: sanitizePlainText(payload.name, 60),
+        section: sanitizePlainText(payload.secondary || 'Primary School (Basic 1–6)', 100),
+        sort_order: 99,
+      })
+      .select('id')
+      .single();
+    revalidatePath('/admin');
+    return { ok: true, data: { id: String(data?.id ?? '') } };
+  }
+
+  if (kind === 'subject') {
+    const { data } = await client
+      .from('subjects')
+      .insert({
+        school_id: schoolId,
+        name: sanitizePlainText(payload.name, 100),
+        code: sanitizePlainText(payload.secondary || payload.name.slice(0, 3).toUpperCase(), 12),
+        section: 'All',
+      })
+      .select('id')
+      .single();
+    revalidatePath('/admin');
+    return { ok: true, data: { id: String(data?.id ?? '') } };
+  }
+
+  const { data } = await client
+    .from('classrooms')
+    .insert({
+      school_id: schoolId,
+      name: sanitizePlainText(payload.name, 80),
+      qr_code_token: `CLASS-${crypto.randomBytes(3).toString('hex').toUpperCase()}`,
+      active_teacher_name: '',
+      active_subject: '',
+    })
+    .select('id')
+    .single();
+  revalidatePath('/admin');
+  return { ok: true, data: { id: String(data?.id ?? '') } };
+}
+
+export async function updateTeacherPermissionsAction(
+  staffProfileId: string,
+  permissions: Record<string, boolean>
+): Promise<ActionResult<{ updated: boolean }>> {
+  const staff = await getStaffContext();
+  if (!staff || staff.role !== 'owner') {
+    return { ok: false, error: { code: 'FORBIDDEN', message: 'Owner access required.' } };
+  }
+
+  const { client, schoolId } = await getDbForSchool(staff.schoolId);
+  await client
+    .from('staff_profiles')
+    .update({ permissions })
+    .eq('id', staffProfileId)
+    .eq('school_id', schoolId);
+
+  revalidatePath('/admin');
+  return { ok: true, data: { updated: true } };
+}
+
+export async function updatePortalTogglesAndBankAction(input: {
+  bank_account_number: string;
+  bank_name: string;
+  ca1_max: number;
+  ca2_max: number;
+  exam_max: number;
+  portal_toggles: PortalOtherToggles;
+}): Promise<ActionResult<{ updated: boolean }>> {
+  const staff = await getStaffContext();
+  if (!staff || !['owner', 'bursar'].includes(staff.role)) {
+    return { ok: false, error: { code: 'FORBIDDEN', message: 'Owner or Bursar required.' } };
+  }
+
+  const { client, schoolId } = await getDbForSchool(staff.schoolId);
+  await client
+    .from('school_settings')
+    .update({
+      bank_account_number: sanitizePlainText(input.bank_account_number, 30),
+      bank_name: sanitizePlainText(input.bank_name, 100),
+      ca1_max: Math.max(0, Math.min(100, Math.trunc(input.ca1_max))),
+      ca2_max: Math.max(0, Math.min(100, Math.trunc(input.ca2_max))),
+      exam_max: Math.max(0, Math.min(100, Math.trunc(input.exam_max))),
+      portal_toggles: input.portal_toggles,
+    })
+    .eq('school_id', schoolId);
+
+  revalidatePath('/admin');
+  return { ok: true, data: { updated: true } };
+}
+
+// --- BURSARY ACTIONS (DELEGATED STRICTLY TO LedgerService) ---
+
+export async function createFeeStructureAction(input: {
+  term_id: string;
+  section: string;
+  class_name: string;
+  title: string;
+  tuition_naira: number;
+  levy_naira: number;
+}): Promise<ActionResult<{ id: string }>> {
+  const staff = await getStaffContext();
+  if (!staff || !['owner', 'bursar'].includes(staff.role)) {
+    return { ok: false, error: { code: 'FORBIDDEN', message: 'Owner or Bursar required.' } };
+  }
+
+  const res = await getLedgerService().createFeeStructure(staff.schoolId, staff.userId, {
+    term_id: input.term_id,
+    section: input.section,
+    class_name: input.class_name,
+    title: input.title,
+    tuition_kobo: Math.round(input.tuition_naira * 100),
+    levy_kobo: Math.round(input.levy_naira * 100),
+  });
+  revalidatePath('/admin');
+  return res;
+}
+
+export async function generateTermInvoicesAction(termId: string): Promise<ActionResult<{ createdCount: number }>> {
+  const staff = await getStaffContext();
+  if (!staff || !['owner', 'bursar'].includes(staff.role)) {
+    return { ok: false, error: { code: 'FORBIDDEN', message: 'Owner or Bursar required.' } };
+  }
+
+  const res = await getLedgerService().generateInvoicesForTerm(staff.schoolId, staff.userId, termId);
+  revalidatePath('/admin');
+  return res;
+}
+
+export async function recordCashPaymentAction(input: {
+  invoice_id: string;
+  amount_naira: number;
+  payer_name: string;
+  payer_phone: string;
+  payment_method: 'cash' | 'bank_transfer' | 'pos';
+  client_uuid?: string;
+}) {
+  const staff = await getStaffContext();
+  if (!staff || !['owner', 'bursar'].includes(staff.role)) {
+    return { ok: false as const, error: { code: 'FORBIDDEN', message: 'Owner or Bursar required.' } };
+  }
+
+  const res = await getLedgerService().recordOfflineOrCashPayment(staff.schoolId, staff.userId, {
+    invoice_id: input.invoice_id,
+    amount_kobo: Math.round(input.amount_naira * 100),
+    payer_name: input.payer_name,
+    payer_phone: normalizeNigerianPhone(input.payer_phone),
+    payment_method: input.payment_method,
+    client_uuid: input.client_uuid,
+  });
+  revalidatePath('/admin');
+  return res;
+}
+
+export async function recordExpenseAction(input: {
+  category: ExpenseRow['category'];
+  vendor_name: string;
+  description: string;
+  amount_naira: number;
+  payment_method: 'cash' | 'bank_transfer' | 'pos';
+  expense_date: string;
+  client_uuid?: string;
+}) {
+  const staff = await getStaffContext();
+  if (!staff || !['owner', 'bursar'].includes(staff.role)) {
+    return { ok: false as const, error: { code: 'FORBIDDEN', message: 'Owner or Bursar required.' } };
+  }
+
+  const res = await getLedgerService().recordExpense(staff.schoolId, staff.userId, {
+    category: input.category,
+    vendor_name: input.vendor_name,
+    description: input.description,
+    amount_kobo: Math.round(input.amount_naira * 100),
+    payment_method: input.payment_method,
+    expense_date: input.expense_date,
+    client_uuid: input.client_uuid,
+  });
+  revalidatePath('/admin');
+  return res;
+}
+
+export async function createRequisitionAction(input: {
+  department: string;
+  purpose: string;
+  total_naira: number;
+}) {
+  const staff = await getStaffContext();
+  if (!staff || !['owner', 'bursar', 'editor'].includes(staff.role)) {
+    return { ok: false as const, error: { code: 'FORBIDDEN', message: 'Staff access required.' } };
+  }
+
+  const res = await getLedgerService().createRequisition(staff.schoolId, staff.userId, {
+    department: input.department,
+    purpose: input.purpose,
+    total_amount_kobo: Math.round(input.total_naira * 100),
+  });
+  revalidatePath('/admin');
+  return res;
+}
+
+export async function reviewRequisitionAction(
+  requisitionId: string,
+  decision: 'approved' | 'rejected' | 'disbursed'
+) {
+  const staff = await getStaffContext();
+  if (!staff || !['owner', 'bursar'].includes(staff.role)) {
+    return { ok: false as const, error: { code: 'FORBIDDEN', message: 'Owner or Bursar required.' } };
+  }
+
+  const res = await getLedgerService().reviewRequisition(staff.schoolId, staff.userId, requisitionId, decision);
+  revalidatePath('/admin');
+  return res;
+}
+
+export async function upsertInventoryAction(input: {
+  sku: string;
+  name: string;
+  category: InventoryItemRow['category'];
+  unit_cost_naira: number;
+  selling_price_naira: number;
+  quantity_on_hand: number;
+  reorder_level: number;
+}) {
+  const staff = await getStaffContext();
+  if (!staff || !['owner', 'bursar'].includes(staff.role)) {
+    return { ok: false as const, error: { code: 'FORBIDDEN', message: 'Owner or Bursar required.' } };
+  }
+
+  const res = await getLedgerService().upsertInventoryItem(staff.schoolId, staff.userId, {
+    sku: input.sku,
+    name: input.name,
+    category: input.category,
+    unit_cost_kobo: Math.round(input.unit_cost_naira * 100),
+    selling_price_kobo: Math.round(input.selling_price_naira * 100),
+    quantity_on_hand: input.quantity_on_hand,
+    reorder_level: input.reorder_level,
+  });
+  revalidatePath('/admin');
+  return res;
+}

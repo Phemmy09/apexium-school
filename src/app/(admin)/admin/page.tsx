@@ -1,0 +1,210 @@
+import { getStaffContext } from '@/lib/auth/session';
+import { getDbForSchool } from '@/lib/tenant/db';
+import { isLocalPreviewMode } from '@/lib/tenant/local-preview';
+import { getLedgerService } from '@/lib/ledger';
+import { StaffLoginCard } from '@/components/admin/StaffLoginCard';
+import { StaffAdminClient, type ApplicationRow } from '@/components/admin/StaffAdminClient';
+import type { Notice, SchoolSettings } from '@/types/database';
+import type { LedgerPaymentRow, StudentRow } from '@/lib/ledger/types';
+import type { ClassSpec } from '@/components/admin/SchoolPortalTab';
+import type {
+  AttendanceLogView,
+  ClassroomView,
+  StaffProfileView,
+} from '@/components/admin/AttendanceReportsTab';
+
+export const dynamic = 'force-dynamic';
+
+export default async function StaffAdminPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ school?: string }>;
+}) {
+  const { school: requestedSlug } = await searchParams;
+  const localPreview = isLocalPreviewMode();
+  const staff = await getStaffContext(requestedSlug);
+
+  if (!staff) {
+    return (
+      <div className="min-h-screen bg-[#faf7f0] px-4 py-16">
+        <StaffLoginCard localPreviewAvailable={localPreview} />
+      </div>
+    );
+  }
+
+  const { client, schoolId } = await getDbForSchool(staff.schoolId);
+  const ledger = getLedgerService();
+
+  const [
+    settingsRes,
+    classesRes,
+    subjectsRes,
+    studentsRes,
+    staffProfilesRes,
+    classroomsRes,
+    attendanceRes,
+    autoCommentsRes,
+    pinsRes,
+    cbtRes,
+    elearningRes,
+    noticesRes,
+    appsRes,
+    paymentsRes,
+    sessionsTermsRes,
+    summaryRes,
+    feeStructuresRes,
+    invoicesRes,
+    expensesRes,
+    requisitionsRes,
+    inventoryRes,
+  ] = await Promise.all([
+    client
+      .from('school_settings')
+      .select('*')
+      .eq('school_id', schoolId)
+      .single(),
+    client
+      .from('school_classes')
+      .select('id, name, section')
+      .eq('school_id', schoolId)
+      .is('deleted_at', null)
+      .order('sort_order', { ascending: true })
+      .limit(50),
+    client
+      .from('subjects')
+      .select('id, name, code')
+      .eq('school_id', schoolId)
+      .is('deleted_at', null)
+      .order('name', { ascending: true })
+      .limit(50),
+    client
+      .from('students')
+      .select('*')
+      .eq('school_id', schoolId)
+      .is('deleted_at', null)
+      .order('class_name', { ascending: true })
+      .limit(300),
+    client
+      .from('staff_profiles')
+      .select('id, full_name, role_title, phone, permissions, performance_rating')
+      .eq('school_id', schoolId)
+      .is('deleted_at', null)
+      .limit(100),
+    client
+      .from('classrooms')
+      .select('id, name, qr_code_token, active_teacher_name, active_subject, last_scan_at')
+      .eq('school_id', schoolId)
+      .is('deleted_at', null)
+      .limit(50),
+    client
+      .from('attendance_logs')
+      .select('id, person_type, person_id, person_name, class_name, attendance_date, time_in, time_out, status, method')
+      .eq('school_id', schoolId)
+      .order('attendance_date', { ascending: false })
+      .limit(100),
+    client
+      .from('result_auto_comments')
+      .select('id, min_score, max_score, next_term_bill_note, class_teacher_comment, principal_comment')
+      .eq('school_id', schoolId)
+      .order('min_score', { ascending: true })
+      .limit(20),
+    client
+      .from('result_access_pins')
+      .select('id, pin_code, usage_count, max_uses, is_active')
+      .eq('school_id', schoolId)
+      .limit(50),
+    client
+      .from('cbt_assessments')
+      .select('id, title, kind, class_name, subject_name, duration_minutes')
+      .eq('school_id', schoolId)
+      .is('deleted_at', null)
+      .limit(50),
+    client
+      .from('elearning_lessons')
+      .select('id, title, class_name, subject_name, access_pin, watch_count')
+      .eq('school_id', schoolId)
+      .is('deleted_at', null)
+      .limit(50),
+    client
+      .from('notices')
+      .select('id, school_id, title, body, category, status, pinned, event_date, published_at, created_at')
+      .eq('school_id', schoolId)
+      .is('deleted_at', null)
+      .order('created_at', { ascending: false })
+      .limit(50),
+    client
+      .from('admission_applications')
+      .select('id, application_number, student_first_name, student_last_name, section, class_applying, parent_name, parent_phone, status, staff_notes, created_at')
+      .eq('school_id', schoolId)
+      .is('deleted_at', null)
+      .order('created_at', { ascending: false })
+      .limit(50),
+    client
+      .from('payments')
+      .select('*')
+      .eq('school_id', schoolId)
+      .order('created_at', { ascending: false })
+      .limit(100),
+    ledger.listSessionsAndTerms(schoolId),
+    ledger.getSummary(schoolId),
+    ledger.listFeeStructures(schoolId),
+    ledger.listInvoices(schoolId),
+    ledger.listExpenses(schoolId),
+    ledger.listRequisitions(schoolId),
+    ledger.listInventory(schoolId),
+  ]);
+
+  return (
+    <div className="min-h-screen bg-[#faf7f0] px-4 py-8">
+      <div className="mx-auto max-w-6xl">
+        <StaffAdminClient
+          schoolId={staff.schoolId}
+          schoolSlug={staff.schoolSlug}
+          schoolName={staff.schoolName}
+          role={staff.role}
+          localPreview={localPreview}
+          settings={settingsRes.data as SchoolSettings}
+          classes={(classesRes.data ?? []) as ClassSpec[]}
+          subjects={(subjectsRes.data ?? []) as Array<{ id: string; name: string; code: string }>}
+          students={(studentsRes.data ?? []) as StudentRow[]}
+          staffProfiles={(staffProfilesRes.data ?? []) as StaffProfileView[]}
+          classrooms={(classroomsRes.data ?? []) as ClassroomView[]}
+          attendanceLogs={(attendanceRes.data ?? []) as AttendanceLogView[]}
+          terms={sessionsTermsRes.ok ? sessionsTermsRes.data.terms : []}
+          autoComments={(autoCommentsRes.data ?? []) as Array<{
+            id: string;
+            min_score: number;
+            max_score: number;
+            next_term_bill_note: string;
+            class_teacher_comment: string;
+            principal_comment: string;
+          }>}
+          pins={(pinsRes.data ?? []) as Array<{ id: string; pin_code: string; usage_count: number; max_uses: number; is_active: boolean }>}
+          cbtAssessments={(cbtRes.data ?? []) as Array<{ id: string; title: string; kind: string; class_name: string; subject_name: string; duration_minutes: number }>}
+          elearningLessons={(elearningRes.data ?? []) as Array<{ id: string; title: string; class_name: string; subject_name: string; access_pin: string; watch_count: number }>}
+          bursarySummary={
+            summaryRes.ok
+              ? summaryRes.data
+              : {
+                  expected_kobo: 0,
+                  collected_kobo: 0,
+                  outstanding_kobo: 0,
+                  expenses_kobo: 0,
+                  net_balance_kobo: 0,
+                  open_invoices_count: 0,
+                  low_stock_count: 0,
+                }
+          }
+          feeStructures={feeStructuresRes.ok ? feeStructuresRes.data : []}
+          invoices={invoicesRes.ok ? invoicesRes.data : []}
+          payments={(paymentsRes.data ?? []) as LedgerPaymentRow[]}
+          expenses={expensesRes.ok ? expensesRes.data : []}
+          requisitions={requisitionsRes.ok ? requisitionsRes.data : []}
+          inventory={inventoryRes.ok ? inventoryRes.data : []}
+          notices={(noticesRes.data ?? []) as Notice[]}
+          applications={(appsRes.data ?? []) as ApplicationRow[]}
+        />
+      </div>
+    </div>
+  );
+}

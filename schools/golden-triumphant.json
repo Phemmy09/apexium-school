@@ -1,0 +1,181 @@
+{
+  "name": "Golden Triumphant Montessori School",
+  "secondary_name": "Golden Triumphant College",
+  "slug": "golden-triumphant",
+  "status": "active",
+  "owner_email": "busolaaladelusi@gmail.com",
+  "colors": {
+    "primary": "#C89B3C",
+    "primaryLight": "#E7C873",
+    "surfaceDark": "#0D1017",
+    "surfaceLight": "#FAF7F0",
+    "accent": "#194D3D"
+  },
+  "tagline": "Unified Montessori, Primary & Secondary College Campus — Papalanto, Ewekoro",
+  "motto": "Education: The Golden Legacy",
+  "vision": "To raise confident, morally upright, intellectually curious lifelong learners who carry the Golden Legacy into every sphere of society.",
+  "mission": "To deliver authentic Montessori early childhood education, strong primary foundations, and forward-thinking secondary education backed by safe facilities, dedicated educators, and transparent digital school management.",
+  "campus_address": "Emiloju Street, Papalanto, Ewekoro, Ogun State, Nigeria",
+  "same_campus_note": "Golden Triumphant Montessori School (Creche, Reception, Nursery & Basic 1–6) and Golden Triumphant College (JSS1–JSS3 & S.S I–S.S III) operate on the same unified campus at Emiloju Street, Papalanto, Ewekoro.",
+  "contact_email": "goldentriumphantschool@gmail.com",
+  "leadership_email": "busolaaladelusi@gmail.com",
+  "phone_primary": "+2348133540220",
+  "whatsapp_number": "+2348133540220",
+  "social_links": {
+    "facebook": "",
+    "instagram": "",
+    "tiktok": "",
+    "youtube": ""
+  },
+  "school_code": "GTMS-PAPALANTO",
+  "paystack_subaccount_code": "",
+  "bank_payment_instructions": "Pay school fees conveniently online via Paystack/Monnify, or pay at the school bursary for instant official receipts and invoice tracking.",
+  "logo_asset_file": "schools/assets/golden-triumphant/logo-crest.jpg",
+  "leadership": [
+    {
+      "full_name": "Mrs. Bukola Aladelusi",
+      "title": "Founder & Proprietress",
+      "bio": "Welcome to Golden Triumphant Montessori School and Golden Triumphant College in Papalanto, Ewekoro. Our commitment is to nurture every child from Creche, Reception, and Montessori Nursery through Basic 1–6 and Secondary College (JSS1–S.S III) with academic excellence, character formation, practical confidence, and modern digital readiness—truly building Education: The Golden Legacy.",
+      "email": "busolaaladelusi@gmail.com",
+      "photo_asset_file": "schools/assets/golden-triumphant/proprietress-bukola-aladelusi.png"
+    }
+  ],
+  "programs": [
+    {
+      "slug": "montessori",
+      "title": "Early Years / Montessori",
+      "age_or_grade_range": "Creche, Reception 1–2 & Nursery 1–2",
+      "summary": "Child-centered Montessori prepared environments nurturing independence, sensory discovery, phonics, and early numeracy.",
+      "curriculum_highlights": [
+        "Practical Life & Grace and Courtesy",
+        "Sensorial Apparatus & Fine Motor Skills",
+        "Phonics, Early Reading & Language Enrichment",
+        "Concrete Montessori Mathematics"
+      ],
+      "class_levels": ["Creche", "Reception 1", "Reception 2", "Nursery 1", "Nursery 2"]
+    },
+    {
+      "slug": "primary",
+      "title": "Primary School (Basic 1–6)",
+      "age_or_grade_range": "Basic 1 – Basic 6",
+      "summary": "Montessori-enriched academic foundations combining core literacy, numeracy, STEM discovery, ICT readiness, and Career Day confidence.",
+      "curriculum_highlights": [
+        "English Comprehension, Phonics & Creative Writing",
+        "Mathematics & Quantitative Reasoning",
+        "Basic Science, ICT & Early CBT Familiarity",
+        "Common Entrance & College Transition Readiness"
+      ],
+      "class_levels": ["Basic 1", "Basic 2", "Basic 3", "Basic 4", "Basic 5", "Basic 6"]
+    },
+    {
+      "slug": "college",
+      "title": "Golden Triumphant College",
+      "age_or_grade_range": "Secondary (JSS1 – S.S III)",
+      "summary": "Disciplined secondary education on the same unified campus preparing scholars for BECE, WAEC, NECO, and UTME with CBT analytics.",
+      "curriculum_highlights": [
+        "Junior Secondary Broad STEM & Humanities Curriculum",
+        "Senior Secondary Sciences, Business & Humanities Tracks",
+        "Timed CBT Exams & Digital Report Card Tracking",
+        "Leadership, Moral Mentorship & Career Guidance"
+      ],
+      "class_levels": ["JSS1", "JSS2", "JSS3", "S.S I", "S.S II", "S.S III"]
+    }
+  ],
+  "admission_session": {
+    "name": "2027/2028 Academic Session (Starting September 2027)",
+    "starts_on": "2027-09-01",
+    "is_open": true,
+    "application_fee_kobo": 0
+  },
+  "fee_items": [
+    {
+      "section": "Early Years / Montessori",
+      "class_group": "Creche & Reception 1–2",
+      "title": "Termly Tuition",
+      "amount_kobo": 5000000,
+      "levy_kobo": 500000,
+      "notes": "Update actual termly amount in Bursary Fee Structures (stored in kobo)."
+    },
+    {
+      "section": "Early Years / Montessori",
+      "class_group": "Nursery 1 – Nursery 2",
+      "title": "Termly Tuition",
+      "amount_kobo": 6000000,
+      "levy_kobo": 500000,
+      "notes": "Update actual termly amount in Bursary Fee Structures."
+    },
+    {
+      "section": "Primary School",
+      "class_group": "Basic 1 – Basic 6",
+      "title": "Termly Tuition",
+      "amount_kobo": 7500000,
+      "levy_kobo": 1000000,
+      "notes": "Update actual termly amount in Bursary Fee Structures."
+    },
+    {
+      "section": "Golden Triumphant College",
+      "class_group": "JSS1 – S.S III",
+      "title": "Termly Tuition",
+      "amount_kobo": 9500000,
+      "levy_kobo": 1500000,
+      "notes": "Update actual termly amount in Bursary Fee Structures."
+    }
+  ],
+  "gallery": [
+    {
+      "title": "Future Engineers",
+      "caption": "Pupils exploring engineering and safety gear during Career Day.",
+      "category": "Career Day",
+      "media_type": "image",
+      "asset_file": "schools/assets/golden-triumphant/career-engineer.jpg",
+      "is_featured": true
+    },
+    {
+      "title": "Future Educators & Teachers",
+      "caption": "Celebrating the teaching profession during Career Day.",
+      "category": "Career Day",
+      "media_type": "image",
+      "asset_file": "schools/assets/golden-triumphant/career-teacher.jpg",
+      "is_featured": true
+    },
+    {
+      "title": "Future Bankers & Finance Leaders",
+      "caption": "Poise and early financial awareness on Career Day.",
+      "category": "Career Day",
+      "media_type": "image",
+      "asset_file": "schools/assets/golden-triumphant/career-banker.jpg",
+      "is_featured": true
+    },
+    {
+      "title": "Future Business Administrators",
+      "caption": "Leadership and entrepreneurship showcase.",
+      "category": "Career Day",
+      "media_type": "image",
+      "asset_file": "schools/assets/golden-triumphant/career-business-1.jpg",
+      "is_featured": true
+    },
+    {
+      "title": "Discipline & National Service",
+      "caption": "Pupils representing civic responsibility and courage.",
+      "category": "Career Day",
+      "media_type": "image",
+      "asset_file": "schools/assets/golden-triumphant/career-military.jpg",
+      "is_featured": false
+    }
+  ],
+  "notices": [
+    {
+      "title": "Admissions Open for September 2027 Academic Session",
+      "body": "Applications are officially open for Creche, Reception 1–2, Nursery 1–2, Basic 1–6, and Golden Triumphant College (JSS1–S.S III) at Emiloju Street, Papalanto, Ewekoro for the 2027/2028 session commencing September 2027.",
+      "category": "urgent",
+      "pinned": true,
+      "event_date": "2027-09-01"
+    },
+    {
+      "title": "School Portal, Result Checker, CBT & Fees Active",
+      "body": "Parents and students can now check verified termly results, take CBT exams & e-Learning lessons, and pay school fees online with instant printable receipts.",
+      "category": "general",
+      "pinned": true
+    }
+  ]
+}

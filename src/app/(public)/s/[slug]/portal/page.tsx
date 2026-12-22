@@ -1,0 +1,119 @@
+import { notFound } from 'next/navigation';
+import { getCurrentSchool } from '@/lib/tenant/resolve';
+import { getDbForSchool } from '@/lib/tenant/db';
+import { createSupabaseAdminClient } from '@/lib/supabase/admin';
+import { isLocalPreviewMode } from '@/lib/tenant/local-preview';
+import { Badge } from '@/components/ui/badge';
+import { PortalClient } from '@/components/school/PortalClient';
+
+export const revalidate = 60;
+
+export default async function SchoolPortalPage({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  const { slug } = await params;
+  const ctx = await getCurrentSchool(slug);
+  if (!ctx) notFound();
+
+  const schoolId = ctx.school.id;
+  // Use service-role on live Supabase strictly filtered by school_id and projecting only public-safe columns
+  // (never exposing cbt_questions.correct_index or elearning_lessons.access_pin/content_body to anon visitors).
+  const client = isLocalPreviewMode() ? (await getDbForSchool(schoolId)).client : createSupabaseAdminClient();
+  const [feeRes, cbtRes, questionsRes, lessonsRes] = await Promise.all([
+    client
+      .from('fee_items')
+      .select('id, section, class_group, title, amount_kobo, levy_kobo, notes')
+      .eq('school_id', schoolId)
+      .eq('is_active', true)
+      .is('deleted_at', null)
+      .order('sort_order', { ascending: true })
+      .limit(50),
+    client
+      .from('cbt_assessments')
+      .select('id, title, kind, class_name, subject_name, duration_minutes')
+      .eq('school_id', schoolId)
+      .eq('status', 'published')
+      .is('deleted_at', null)
+      .limit(20),
+    client
+      .from('cbt_questions')
+      .select('id, assessment_id, prompt, options')
+      .eq('school_id', schoolId)
+      .order('sort_order', { ascending: true })
+      .limit(200),
+    client
+      .from('elearning_lessons')
+      .select('id, title, class_name, subject_name, access_pin, watch_count')
+      .eq('school_id', schoolId)
+      .eq('status', 'published')
+      .is('deleted_at', null)
+      .limit(30),
+  ]);
+
+  const questionsByAssessment = new Map<string, Array<{ id: string; prompt: string; options: string[] }>>();
+  for (const q of (questionsRes.data ?? []) as Array<{
+    id: string;
+    assessment_id: string;
+    prompt: string;
+    options: string[];
+  }>) {
+    const arr = questionsByAssessment.get(q.assessment_id) ?? [];
+    arr.push({ id: q.id, prompt: q.prompt, options: Array.isArray(q.options) ? q.options : [] });
+    questionsByAssessment.set(q.assessment_id, arr);
+  }
+
+  const cbtAssessments = ((cbtRes.data ?? []) as Array<{
+    id: string;
+    title: string;
+    kind: string;
+    class_name: string;
+    subject_name: string;
+    duration_minutes: number;
+  }>).map((a) => ({
+    ...a,
+    questions: questionsByAssessment.get(a.id) ?? [],
+  }));
+
+  const elearningLessons = ((lessonsRes.data ?? []) as Array<{
+    id: string;
+    title: string;
+    class_name: string;
+    subject_name: string;
+    access_pin: string;
+    watch_count: number;
+  }>).map((l) => ({
+    id: l.id,
+    title: l.title,
+    class_name: l.class_name,
+    subject_name: l.subject_name,
+    has_pin: Boolean(l.access_pin),
+    watch_count: Number(l.watch_count ?? 0),
+  }));
+
+  return (
+    <div className="mx-auto max-w-6xl px-4 py-14 space-y-8">
+      <div className="space-y-2">
+        <Badge variant="gold">Connected School Portal</Badge>
+        <h1 className="font-serif text-4xl font-bold">Results, CBT, e-Learning &amp; School Fees</h1>
+        <p className="text-slate-600 max-w-3xl">
+          Check verified report cards, take CBT quizzes &amp; lessons, and pay school fees with instant printable receipts for {ctx.school.name}.
+        </p>
+      </div>
+
+      <PortalClient
+        schoolSlug={ctx.school.slug}
+        schoolCode={ctx.settings.school_code}
+        paystackEnabled={Boolean(ctx.settings.feature_flags?.paystack_enabled)}
+        useResultPins={Boolean(ctx.settings.use_result_pins)}
+        bankInstructions={ctx.settings.bank_payment_instructions}
+        bankAccountNumber={ctx.settings.bank_account_number ?? ''}
+        bankName={ctx.settings.bank_name ?? ''}
+        feeItems={feeRes.data ?? []}
+        cbtAssessments={cbtAssessments}
+        elearningLessons={elearningLessons}
+      />
+    </div>
+  );
+}

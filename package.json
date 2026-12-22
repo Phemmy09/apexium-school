@@ -1,0 +1,48 @@
+{
+  "name": "school-website-platform",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Multi-tenant school website, portal, and bursary platform (Next.js, Supabase, Paystack/Monnify) with Golden Triumphant Montessori School & College as School #1.",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "onboard-school": "tsx scripts/onboard-school.ts",
+    "add-super-admin": "tsx scripts/add-super-admin.ts",
+    "offboard-school": "tsx scripts/offboard-school.ts",
+    "data-export": "tsx scripts/data-export.ts"
+  },
+  "dependencies": {
+    "@supabase/ssr": "0.12.7",
+    "@supabase/supabase-js": "2.120.1",
+    "@upstash/ratelimit": "2.2.4",
+    "@upstash/redis": "1.41.1",
+    "class-variance-authority": "0.7.1",
+    "clsx": "2.1.1",
+    "lucide-react": "1.94.0",
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "resend": "6.48.0",
+    "server-only": "0.0.1",
+    "tailwind-merge": "3.7.3",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "eslint": "10.17.0",
+    "postcss": "8.5.35",
+    "tailwindcss": "4.3.5",
+    "tsx": "4.23.16",
+    "typescript": "5.8.3",
+    "vitest": "5.1.2"
+  }
+}
