@@ -97,8 +97,13 @@ export function PrintableReceipt({ receipt }: { receipt: PrintableReceiptData })
         </div>
       )}
 
-      <div className="flex items-center justify-between text-xs text-slate-500 border-t border-slate-200 pt-4">
-        <span>Verified by School Bursary System</span>
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 border-t border-slate-200 pt-4">
+        <span>
+          Verified by{' '}
+          <a href="https://school.apexium.com.ng/onboard" className="text-amber-800 font-semibold hover:underline">
+            Apexium School OS
+          </a>
+        </span>
         <Button type="button" size="sm" variant="dark" className="print:hidden" onClick={() => window.print()}>
           <Printer className="h-3.5 w-3.5" /> Print / Save PDF
         </Button>

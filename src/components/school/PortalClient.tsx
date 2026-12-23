@@ -356,6 +356,13 @@ export function PortalClient({
                 )}
               </div>
             )}
+            <p className="text-center text-[10px] text-slate-400 pt-2">
+              Verified by{' '}
+              <a href="https://school.apexium.com.ng/onboard" className="text-amber-700 font-semibold hover:underline">
+                Apexium School OS
+              </a>{' '}
+              • school.apexium.com.ng
+            </p>
           </div>
         )}
       </Card>

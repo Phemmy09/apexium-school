@@ -198,6 +198,10 @@ export function resolveEffectiveTier(params: {
   };
 }
 
+export function isWhiteLabelTier(portalToggles: unknown): boolean {
+  return extractSavedBillingPlan(portalToggles).tierId === 'prestige';
+}
+
 export type BillingPhase =
   | 'trial_active'
   | 'trial_expired'

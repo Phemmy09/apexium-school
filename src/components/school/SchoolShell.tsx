@@ -2,6 +2,7 @@ import Link from 'next/link';
 import type { SchoolContext } from '@/types/database';
 import { getPublicAssetUrl } from '@/lib/tenant/resolve';
 import { schoolPortalProvider } from '@/lib/portal';
+import { isWhiteLabelTier } from '@/lib/billing/pricing';
 import { PwaInstallPrompt } from '@/components/pwa/PwaInstallPrompt';
 
 interface SchoolShellProps {
@@ -249,8 +250,20 @@ export function SchoolShell({ ctx, programs, children }: SchoolShellProps) {
             </ul>
           </div>
         </div>
-        <div className="border-t border-white/10 py-4 text-center text-xs text-slate-400">
-          © {new Date().getFullYear()} {school.name}. Built-in Digital School Portal &amp; Bursary.
+        <div className="border-t border-white/10 py-4 px-4 text-center text-xs text-slate-400 space-y-1">
+          <div>
+            © {new Date().getFullYear()} {school.name}. Built-in Digital School Portal &amp; Bursary.
+          </div>
+          {!isWhiteLabelTier(settings.portal_toggles) && (
+            <div>
+              <Link
+                href="/onboard"
+                className="text-amber-300/90 hover:text-amber-200 font-medium hover:underline"
+              >
+                Powered by Apexium School OS — Launch your school free for 90 days →
+              </Link>
+            </div>
+          )}
         </div>
       </footer>
 

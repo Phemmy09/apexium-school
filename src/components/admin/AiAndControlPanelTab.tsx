@@ -363,6 +363,7 @@ export function ControlPanelTab({
                   schoolCode: String(fd.get('school_code') ?? ''),
                   paystackSubaccountCode: String(fd.get('paystack_subaccount_code') ?? ''),
                   bankPaymentInstructions: String(fd.get('bank_payment_instructions') ?? ''),
+                  currencyCode: (String(fd.get('currency_code') ?? 'NGN') as 'NGN' | 'GHS' | 'KES' | 'ZAR' | 'GBP' | 'USD'),
                 });
                 setFeedback(res.ok ? 'School Profile updated and live!' : res.error.message);
               }}
@@ -398,7 +399,15 @@ export function ControlPanelTab({
               <input name="contact_email" defaultValue={settings.contact_email} placeholder="School Office Email" className="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
               <input name="leadership_email" defaultValue={settings.leadership_email} placeholder="Proprietress / Owner Email" className="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
               <input name="school_code" defaultValue={settings.school_code} placeholder="School Code" className="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-              <input name="paystack_subaccount_code" defaultValue={settings.paystack_subaccount_code} placeholder="Paystack Subaccount (ACCT_...)" className="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+              <select name="currency_code" defaultValue={settings.portal_toggles?.currency_code ?? 'NGN'} className="rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white">
+                <option value="NGN">Currency: NGN (₦)</option>
+                <option value="USD">Currency: USD ($)</option>
+                <option value="GBP">Currency: GBP (£)</option>
+                <option value="GHS">Currency: GHS (GH₵)</option>
+                <option value="KES">Currency: KES (KSh)</option>
+                <option value="ZAR">Currency: ZAR (R)</option>
+              </select>
+              <input name="paystack_subaccount_code" defaultValue={settings.paystack_subaccount_code} placeholder="Paystack Subaccount (ACCT_...)" className="sm:col-span-2 rounded-lg border border-slate-300 px-3 py-2 text-sm" />
               <textarea name="bank_payment_instructions" defaultValue={settings.bank_payment_instructions} rows={2} placeholder="Bank / Payment Instructions" className="sm:col-span-2 rounded-lg border border-slate-300 px-3 py-2 text-sm" />
               <Button type="submit" className="sm:col-span-2">Save Profile</Button>
             </form>

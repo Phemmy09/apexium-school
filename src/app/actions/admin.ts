@@ -144,6 +144,7 @@ export async function updateSchoolSettingsAction(input: {
   schoolCode: string;
   paystackSubaccountCode: string;
   bankPaymentInstructions: string;
+  currencyCode?: 'NGN' | 'GHS' | 'KES' | 'ZAR' | 'GBP' | 'USD';
 }): Promise<ActionResult<{ updated: boolean }>> {
   const staff = await getStaffContext();
   if (!staff || staff.role !== 'owner') {
@@ -166,7 +167,7 @@ export async function updateSchoolSettingsAction(input: {
     }
   }
 
-  const settingsUpdate: Record<string, string> = {
+  const settingsUpdate: Record<string, unknown> = {
     campus_address: sanitizePlainText(input.campusAddress, 300),
     phone_primary: sanitizePlainText(input.phonePrimary, 40),
     contact_email: sanitizePlainText(input.contactEmail, 160),
@@ -175,6 +176,17 @@ export async function updateSchoolSettingsAction(input: {
     paystack_subaccount_code: sanitizePlainText(input.paystackSubaccountCode, 100),
     bank_payment_instructions: sanitizePlainText(input.bankPaymentInstructions, 1500),
   };
+  if (input.currencyCode) {
+    const { data: currRow } = await client
+      .from('school_settings')
+      .select('portal_toggles')
+      .eq('school_id', schoolId)
+      .maybeSingle();
+    settingsUpdate.portal_toggles = {
+      ...((currRow?.portal_toggles ?? {}) as Record<string, unknown>),
+      currency_code: input.currencyCode,
+    };
+  }
   if (input.motto !== undefined) settingsUpdate.motto = sanitizePlainText(input.motto, 160);
   if (input.tagline !== undefined) settingsUpdate.tagline = sanitizePlainText(input.tagline, 200);
   if (input.vision !== undefined) settingsUpdate.vision = sanitizePlainText(input.vision, 800);

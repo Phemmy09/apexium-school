@@ -1,12 +1,12 @@
 'use client';
 
 import { useState } from 'react';
-import { ShieldCheck, Bus, KeyRound } from 'lucide-react';
+import { ShieldCheck, Bus, KeyRound, MessageCircle } from 'lucide-react';
 import {
   registerAuthorizedPickupAction,
   verifyPickupOrBusEventAction,
 } from '@/app/actions/portal-admin';
-import { formatLagosDate } from '@/lib/format';
+import { buildWhatsAppUrl, formatLagosDate } from '@/lib/format';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -122,7 +122,20 @@ export function PickupAndBusPanel({
                     <strong>{p.guardian_name}</strong> ({p.relationship})
                     <span className="block text-slate-500">{studentMap.get(p.student_id) ?? 'Student'}</span>
                   </div>
-                  <Badge variant="gold">PIN: {p.pickup_pin}</Badge>
+                  <div className="flex items-center gap-1.5">
+                    <Badge variant="gold">PIN: {p.pickup_pin}</Badge>
+                    <a
+                      href={buildWhatsAppUrl(
+                        p.phone,
+                        `Hello ${p.guardian_name}, your authorized pick-up PIN for ${studentMap.get(p.student_id) ?? 'your ward'} is ${p.pickup_pin}. Please show this PIN to school gate security.`
+                      )}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 rounded bg-emerald-600 px-2 py-1 text-[10px] font-bold text-white hover:bg-emerald-500"
+                    >
+                      <MessageCircle className="h-3 w-3" /> Share
+                    </a>
+                  </div>
                 </div>
               ))}
             </div>

@@ -15,7 +15,7 @@ import {
   updateCampusTourStatusAction,
 } from '@/app/actions/admin';
 import { getPublicAssetUrl } from '@/lib/tenant/assets';
-import { formatLagosDate } from '@/lib/format';
+import { buildWhatsAppUrl, formatLagosDate } from '@/lib/format';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -45,6 +45,7 @@ import {
 } from '@/components/admin/BroadsheetAndTraitsPanel';
 import { CrmLeadsPanel, type CrmLeadView } from '@/components/admin/CrmLeadsPanel';
 import { BillingPlanTab, type SubscriptionHistoryRow } from '@/components/admin/BillingPlanTab';
+import { ExecutiveBriefAndChecklist } from '@/components/admin/ExecutiveBriefAndChecklist';
 import { getTrialBillingState } from '@/lib/billing/pricing';
 import { AiAssistantTab, ControlPanelTab } from '@/components/admin/AiAndControlPanelTab';
 import type { Notice, SchoolRole, SchoolSettings } from '@/types/database';
@@ -196,9 +197,33 @@ export function StaffAdminClient({
 }) {
   const billingState = getTrialBillingState(schoolBilling);
   const effectiveLocked = billingState.isLocked && !schoolBilling.isSuperAdmin;
+  const defaultTab: 'portal' | 'results' | 'cbt' | 'attendance' | 'bursary' | 'ai' | 'website' | 'control' | 'billing' =
+    effectiveLocked ? 'billing' : role === 'bursar' ? 'bursary' : 'portal';
   const [tab, setTab] = useState<
     'portal' | 'results' | 'cbt' | 'attendance' | 'bursary' | 'ai' | 'website' | 'control' | 'billing'
-  >(effectiveLocked ? 'billing' : 'portal');
+  >(defaultTab);
+
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayCheckIns = attendanceLogs.filter(
+    (l) => l.attendance_date === todayIso && l.status !== 'absent'
+  ).length;
+  const pendingAdmissions = applications.filter((a) => a.status === 'pending').length;
+  const scheduledTours = campusTours.filter((t) => t.status === 'scheduled').length;
+
+  const allNavTabs: Array<{ id: typeof tab; label: string; roles: Array<SchoolRole | 'super'> }> = [
+    { id: 'portal', label: 'School Portal', roles: ['owner', 'editor', 'bursar', 'viewer'] },
+    { id: 'results', label: 'Process Results & PINs', roles: ['owner', 'editor', 'viewer'] },
+    { id: 'cbt', label: 'CBT & e-Learning', roles: ['owner', 'editor', 'viewer'] },
+    { id: 'attendance', label: 'Attendance & Safety', roles: ['owner', 'editor', 'bursar', 'viewer'] },
+    { id: 'bursary', label: 'Bursary & Accounts', roles: ['owner', 'bursar'] },
+    { id: 'ai', label: 'AI Teaching Assistant', roles: ['owner', 'editor'] },
+    { id: 'website', label: 'Website, Admissions & CRM', roles: ['owner', 'editor', 'bursar'] },
+    { id: 'control', label: 'Control Panel', roles: ['owner'] },
+    { id: 'billing', label: 'Billing & Plan', roles: ['owner'] },
+  ];
+  const visibleTabs = schoolBilling.isSuperAdmin
+    ? allNavTabs
+    : allNavTabs.filter((t) => t.roles.includes(role));
   const [feedback, setFeedback] = useState('');
   const [uploadingMedia, setUploadingMedia] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
@@ -285,24 +310,34 @@ export function StaffAdminClient({
         </div>
       )}
 
+      {/* Role-Focused Executive Brief, Teacher Quick-Launch & 10-Min Launch Checklist */}
+      {!effectiveLocked && (
+        <ExecutiveBriefAndChecklist
+          role={role}
+          isSuperAdmin={schoolBilling.isSuperAdmin}
+          schoolName={schoolName}
+          schoolSlug={schoolSlug}
+          settings={settings}
+          studentsCount={students.length}
+          staffCount={staffProfiles.length}
+          todayCheckIns={todayCheckIns}
+          collectedKobo={bursarySummary.collected_kobo}
+          outstandingKobo={bursarySummary.outstanding_kobo}
+          pendingAdmissions={pendingAdmissions}
+          scheduledTours={scheduledTours}
+          hasFeeStructures={feeStructures.length > 0}
+          onNavigateTab={(next) => setTab(next as typeof tab)}
+        />
+      )}
+
       {/* Top Portal Menu */}
       {!effectiveLocked && (
         <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
-          {[
-            { id: 'portal', label: 'School Portal' },
-            { id: 'results', label: 'Process Results & PINs' },
-            { id: 'cbt', label: 'CBT & e-Learning' },
-            { id: 'attendance', label: 'Attendance & cPanel' },
-            { id: 'bursary', label: 'Bursary & Accounts' },
-            { id: 'ai', label: 'AI Teaching Assistant' },
-            { id: 'website', label: 'Website, Gallery & Inbox' },
-            { id: 'control', label: 'Control Panel' },
-            { id: 'billing', label: 'Billing & Plan' },
-          ].map((t) => (
+          {visibleTabs.map((t) => (
             <button
               key={t.id}
               type="button"
-              onClick={() => setTab(t.id as typeof tab)}
+              onClick={() => setTab(t.id)}
               className={`rounded-lg px-3.5 py-2 text-xs font-bold cursor-pointer ${
                 tab === t.id ? 'bg-slate-950 text-amber-300' : 'bg-white border border-slate-200 text-slate-700 hover:border-amber-400'
               }`}
@@ -540,6 +575,19 @@ export function StaffAdminClient({
                         >
                           Enroll as Student
                         </Button>
+                        <a
+                          href={buildWhatsAppUrl(
+                            a.parent_phone,
+                            a.status === 'admitted'
+                              ? `Congratulations from ${schoolName}! ${a.student_first_name} ${a.student_last_name} has been offered admission (Ref: ${a.application_number}). View & print the Official Offer Letter: https://school.apexium.com.ng/s/${schoolSlug}/admissions/letter/${encodeURIComponent(a.application_number)}`
+                              : `Hello ${a.parent_name}, thank you for applying to ${schoolName} (Ref: ${a.application_number}). Current status: ${a.status.replace(/_/g, ' ')}.`
+                          )}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-500"
+                        >
+                          WhatsApp Parent
+                        </a>
                         {a.status === 'admitted' && (
                           <>
                             <Link
@@ -722,7 +770,18 @@ export function StaffAdminClient({
                       </div>
                     </div>
                     {canWrite && t.status === 'scheduled' && (
-                      <div className="flex gap-2">
+                      <div className="flex flex-wrap gap-2">
+                        <a
+                          href={buildWhatsAppUrl(
+                            t.parent_phone,
+                            `Hello ${t.parent_name}, this is ${schoolName} confirming your campus tour on ${t.preferred_date} at ${t.preferred_time}. We look forward to welcoming you!`
+                          )}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-500"
+                        >
+                          WhatsApp
+                        </a>
                         <Button
                           size="sm"
                           onClick={async () => {

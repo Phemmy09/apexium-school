@@ -8,10 +8,19 @@ import {
   SUBSCRIPTION_TIERS,
   type BillingCycle,
 } from '@/lib/billing/pricing';
+import { SUPPORTED_CURRENCIES, type CurrencyCode } from '@/lib/format';
 import { Badge } from '@/components/ui/badge';
 
 export function PricingCalculator() {
   const [cycle, setCycle] = useState<BillingCycle>('monthly');
+  const [currency, setCurrency] = useState<CurrencyCode>('NGN');
+
+  function formatDisplay(ngnAmount: number): string {
+    const spec = SUPPORTED_CURRENCIES[currency];
+    if (currency === 'NGN') return `₦${ngnAmount.toLocaleString()}`;
+    const converted = ngnAmount * spec.rateFromNgn;
+    return `${spec.symbol}${converted.toLocaleString(undefined, { maximumFractionDigits: converted < 10 ? 2 : 0 })}`;
+  }
 
   return (
     <section id="pricing" className="space-y-8">
@@ -30,7 +39,20 @@ export function PricingCalculator() {
           </p>
         </div>
 
-        <div className="inline-flex rounded-xl border border-amber-400/40 bg-slate-900 p-1 text-xs font-bold">
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            aria-label="Select display currency"
+            value={currency}
+            onChange={(e) => setCurrency(e.target.value as CurrencyCode)}
+            className="rounded-xl border border-amber-400/40 bg-slate-900 px-3 py-2.5 text-xs font-bold text-amber-200 cursor-pointer"
+          >
+            {(Object.keys(SUPPORTED_CURRENCIES) as CurrencyCode[]).map((code) => (
+              <option key={code} value={code}>
+                {SUPPORTED_CURRENCIES[code].symbol} {code}
+              </option>
+            ))}
+          </select>
+          <div className="inline-flex rounded-xl border border-amber-400/40 bg-slate-900 p-1 text-xs font-bold">
           <button
             type="button"
             onClick={() => setCycle('monthly')}
@@ -49,6 +71,7 @@ export function PricingCalculator() {
           >
             Annual (2 Months Free)
           </button>
+          </div>
         </div>
       </div>
 
@@ -102,7 +125,7 @@ export function PricingCalculator() {
                   <div>
                     <div className="flex items-baseline gap-1">
                       <span className="font-serif text-3xl font-bold text-white">
-                        ₦{(displayPrice ?? 0).toLocaleString()}
+                        {formatDisplay(displayPrice ?? 0)}
                       </span>
                       <span className="text-xs text-slate-400">
                         / {cycle === 'annual' ? 'year' : 'month'}
@@ -110,7 +133,12 @@ export function PricingCalculator() {
                     </div>
                     {cycle === 'annual' && (
                       <span className="block text-[11px] text-emerald-400 font-semibold mt-0.5">
-                        Save ₦{((tier.monthlyNaira ?? 0) * 2).toLocaleString()} every year
+                        Save {formatDisplay((tier.monthlyNaira ?? 0) * 2)} every year
+                      </span>
+                    )}
+                    {currency !== 'NGN' && (
+                      <span className="block text-[10px] text-slate-400 mt-0.5">
+                        ≈ ₦{(displayPrice ?? 0).toLocaleString()} NGN billed via Paystack
                       </span>
                     )}
                     <div className="mt-2 inline-flex items-center gap-1 text-[11px] text-amber-300 font-medium">

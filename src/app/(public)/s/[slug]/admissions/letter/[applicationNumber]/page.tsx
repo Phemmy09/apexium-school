@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import { getCurrentSchool, getPublicAssetUrl } from '@/lib/tenant/resolve';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { formatLagosDate } from '@/lib/format';
+import { isWhiteLabelTier } from '@/lib/billing/pricing';
 import { PrintButton } from '@/components/bursary/PrintButton';
 
 export const dynamic = 'force-dynamic';
@@ -134,6 +135,15 @@ export default async function AdmissionOfferLetterPage({
           )}
         </footer>
       </article>
+      {!isWhiteLabelTier(ctx.settings.portal_toggles) && (
+        <p className="text-center text-[11px] text-slate-500">
+          Issued via{' '}
+          <a href="https://school.apexium.com.ng/onboard" className="text-amber-800 font-semibold hover:underline">
+            Apexium School OS
+          </a>{' '}
+          — Launch your school free for 90 days.
+        </p>
+      )}
     </div>
   );
 }

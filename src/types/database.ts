@@ -61,6 +61,8 @@ export interface PortalOtherToggles {
   restrict_cbt_to_creator: boolean;
   show_student_photos_on_reports: boolean;
   enable_exam_api_access: boolean;
+  currency_code?: 'NGN' | 'GHS' | 'KES' | 'ZAR' | 'GBP' | 'USD';
+  billing_plan?: { tierId: string; cycle: string };
   attendance_config?: {
     campus_lat: number | null;
     campus_lng: number | null;
