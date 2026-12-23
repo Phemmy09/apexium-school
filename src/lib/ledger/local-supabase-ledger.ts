@@ -1,6 +1,8 @@
 import 'server-only';
 import crypto from 'node:crypto';
 import { getDbForSchool } from '@/lib/tenant/db';
+import { createSupabaseAdminClient } from '@/lib/supabase/admin';
+import { isLocalPreviewMode } from '@/lib/tenant/local-preview';
 import { getPublicAssetUrl } from '@/lib/tenant/resolve';
 import { sanitizePlainText } from '@/lib/security/sanitize';
 import { writeAuditLog } from '@/lib/security/audit';
@@ -169,7 +171,6 @@ export class LocalSupabaseLedgerService implements LedgerService {
           title: sanitizePlainText(input.title, 140),
           tuition_kobo: tuition,
           levy_kobo: levy,
-          total_kobo: tuition + levy,
           line_items: [
             { label: 'Tuition Fee', amount_kobo: tuition },
             { label: 'Development Levy', amount_kobo: levy },
@@ -404,11 +405,41 @@ export class LocalSupabaseLedgerService implements LedgerService {
     const reference = `CASH-${Date.now()}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
     const receiptNumber = `RCP-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
 
+    let { data: feeItem } = await client
+      .from('fee_items')
+      .select('id')
+      .eq('school_id', schoolId)
+      .is('deleted_at', null)
+      .order('sort_order', { ascending: true })
+      .limit(1)
+      .maybeSingle();
+
+    if (!feeItem) {
+      const { data: createdFeeItem, error: feeErr } = await client
+        .from('fee_items')
+        .insert({
+          school_id: schoolId,
+          section: 'General',
+          class_group: 'All Classes',
+          title: 'General School Fees',
+          amount_kobo: 0,
+          levy_kobo: 0,
+          is_active: true,
+          sort_order: 1,
+        })
+        .select('id')
+        .single();
+      if (feeErr || !createdFeeItem) {
+        return { ok: false, error: { code: 'DB_ERROR', message: 'Could not resolve school fee item for payment.' } };
+      }
+      feeItem = createdFeeItem;
+    }
+
     const { data: inserted, error } = await client
       .from('payments')
       .insert({
         school_id: schoolId,
-        fee_item_id: `${schoolId}-fee-0`,
+        fee_item_id: feeItem.id,
         invoice_id: invoice.id,
         student_id: invoice.student_id,
         reference,
@@ -689,7 +720,7 @@ export class LocalSupabaseLedgerService implements LedgerService {
   }
 
   async getPrintableReceipt(schoolId: string, receiptOrRef: string): Promise<ActionResult<PrintableReceiptData>> {
-    const { client } = await getDbForSchool(schoolId);
+    const client = isLocalPreviewMode() ? (await getDbForSchool(schoolId)).client : createSupabaseAdminClient();
     const clean = receiptOrRef.trim();
 
     let payment = (
@@ -719,7 +750,7 @@ export class LocalSupabaseLedgerService implements LedgerService {
     const [settingsRes, invoiceRes, schoolRes] = await Promise.all([
       client
         .from('school_settings')
-        .select('logo_path, campus_address, contact_email, phone_primary')
+        .select('logo_path, stamp_path, principal_signature_path, campus_address, contact_email, phone_primary')
         .eq('school_id', schoolId)
         .maybeSingle(),
       payment.invoice_id
@@ -746,6 +777,8 @@ export class LocalSupabaseLedgerService implements LedgerService {
 
     const s = settingsRes.data as {
       logo_path?: string | null;
+      stamp_path?: string | null;
+      principal_signature_path?: string | null;
       campus_address?: string;
       contact_email?: string;
       phone_primary?: string;
@@ -759,6 +792,8 @@ export class LocalSupabaseLedgerService implements LedgerService {
         school_name: sch?.name ?? '',
         school_secondary_name: sch?.secondary_name ?? null,
         school_logo_url: getPublicAssetUrl(s?.logo_path ?? null),
+        school_stamp_url: getPublicAssetUrl(s?.stamp_path ?? null),
+        principal_signature_url: getPublicAssetUrl(s?.principal_signature_path ?? null),
         school_address: s?.campus_address ?? '',
         school_email: s?.contact_email ?? '',
         school_phone: s?.phone_primary ?? '',

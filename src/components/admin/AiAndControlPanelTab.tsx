@@ -370,21 +370,54 @@ export function ControlPanelTab({
         {step === 'branding' && (
           <Card className="space-y-4">
             <h3 className="font-bold text-lg">School Logo, Stamp &amp; Principal&apos;s Signature</h3>
+            <p className="text-xs text-slate-600">
+              Upload PNG, JPG, or WebP images (transparent PNG recommended for Stamp &amp; Signature). Assets appear automatically on Report Cards and Official Receipts.
+            </p>
             <div className="grid gap-4 sm:grid-cols-3">
-              <div className="rounded-xl border border-slate-200 p-4 text-center space-y-2">
-                <strong className="text-xs block">School Logo</strong>
-                {getPublicAssetUrl(settings.logo_path) && (
-                  <img src={getPublicAssetUrl(settings.logo_path)!} alt="Logo" className="h-24 w-24 mx-auto rounded-lg object-cover border" />
-                )}
-              </div>
-              <div className="rounded-xl border border-dashed border-red-300 p-4 text-center space-y-2">
-                <strong className="text-xs block">School Stamp (Transparent PNG)</strong>
-                <p className="text-[11px] text-slate-500">Upload transparent PNG in Supabase Storage `school-public/{settings.school_id}/branding/`</p>
-              </div>
-              <div className="rounded-xl border border-dashed border-slate-300 p-4 text-center space-y-2">
-                <strong className="text-xs block">Principal&apos;s Signature</strong>
-                <p className="text-[11px] text-slate-500">Automatically stamped on generated Report Cards &amp; Official Receipts.</p>
-              </div>
+              {[
+                { target: 'logo', label: 'School Logo', path: settings.logo_path, border: 'border-slate-200' },
+                { target: 'stamp', label: 'School Stamp (Transparent PNG)', path: settings.stamp_path, border: 'border-red-300' },
+                { target: 'signature', label: "Principal's Signature", path: settings.principal_signature_path, border: 'border-slate-300' },
+              ].map((slot) => {
+                const url = getPublicAssetUrl(slot.path ?? null);
+                return (
+                  <div key={slot.target} className={`rounded-xl border border-dashed ${slot.border} p-4 text-center space-y-3`}>
+                    <strong className="text-xs block">{slot.label}</strong>
+                    {url ? (
+                      <img src={url} alt={slot.label} className="h-24 w-24 mx-auto rounded-lg object-contain border bg-white p-1" />
+                    ) : (
+                      <div className="h-24 w-24 mx-auto rounded-lg bg-slate-100 grid place-items-center text-[11px] text-slate-400">
+                        Not uploaded
+                      </div>
+                    )}
+                    <label className="inline-block rounded-lg bg-slate-950 px-3 py-1.5 text-xs font-semibold text-amber-300 cursor-pointer hover:bg-slate-800">
+                      Upload Image
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          setFeedback(`Uploading ${slot.label}...`);
+                          const fd = new FormData();
+                          fd.append('file', file);
+                          fd.append('folder', 'branding');
+                          fd.append('target', slot.target);
+                          const res = await fetch('/api/admin/upload', { method: 'POST', body: fd });
+                          const json = (await res.json()) as { ok: boolean; error?: { message: string } };
+                          if (res.ok && json.ok) {
+                            setFeedback(`${slot.label} uploaded!`);
+                            window.location.reload();
+                          } else {
+                            setFeedback(json.error?.message || `Failed to upload ${slot.label}.`);
+                          }
+                        }}
+                      />
+                    </label>
+                  </div>
+                );
+              })}
             </div>
           </Card>
         )}

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { TurnstileWidget } from '@/components/security/TurnstileWidget';
 
 interface ProgramOption {
   slug: string;
@@ -36,6 +37,7 @@ export function AdmissionsClient({
 
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [turnstileToken, setTurnstileToken] = useState('');
   const [submittedApp, setSubmittedApp] = useState<{
     application_number: string;
     student_name: string;
@@ -79,7 +81,7 @@ export function AdmissionsClient({
       medical_notes: String(formData.get('medical_notes') ?? ''),
       consent_accepted: formData.get('consent_accepted') === 'on',
       honeypot: String(formData.get('website_url') ?? ''),
-      turnstile_token: String(formData.get('cf-turnstile-response') ?? ''),
+      turnstile_token: turnstileToken || String(formData.get('cf-turnstile-response') ?? ''),
     };
 
     try {
@@ -263,6 +265,10 @@ export function AdmissionsClient({
                   <input type="checkbox" name="consent_accepted" required className="mt-0.5" />
                   <span>{privacyNotice}</span>
                 </label>
+              </div>
+
+              <div className="sm:col-span-2">
+                <TurnstileWidget onToken={setTurnstileToken} />
               </div>
 
               {errorMsg && (

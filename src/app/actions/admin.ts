@@ -1,6 +1,7 @@
 'use server';
 
-import { revalidateTag } from 'next/cache';
+import crypto from 'node:crypto';
+import { revalidatePath, revalidateTag } from 'next/cache';
 import { getStaffContext, isCurrentUserSuperAdmin } from '@/lib/auth/session';
 import { getDbForSchool } from '@/lib/tenant/db';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
@@ -53,6 +54,8 @@ export async function createNoticeAction(input: unknown): Promise<ActionResult<{
   });
 
   revalidateTag(`school:${schoolId}:notices`, 'max');
+  revalidatePath(`/s/${staff.schoolSlug}`, 'layout');
+  revalidatePath('/admin');
   return { ok: true, data: { id: data.id } };
 }
 
@@ -82,6 +85,8 @@ export async function softDeleteNoticeAction(noticeId: string): Promise<ActionRe
   });
 
   revalidateTag(`school:${schoolId}:notices`, 'max');
+  revalidatePath(`/s/${staff.schoolSlug}`, 'layout');
+  revalidatePath('/admin');
   return { ok: true, data: { deleted: true } };
 }
 
@@ -118,6 +123,7 @@ export async function updateApplicationStatusAction(params: {
     metadata: { status: params.status },
   });
 
+  revalidatePath('/admin');
   return { ok: true, data: { updated: true } };
 }
 
@@ -162,7 +168,227 @@ export async function updateSchoolSettingsAction(input: {
   });
 
   revalidateTag(`school:${schoolId}:settings`, 'max');
+  revalidatePath(`/s/${staff.schoolSlug}`, 'layout');
+  revalidatePath('/admin');
   return { ok: true, data: { updated: true } };
+}
+
+export async function createGalleryItemAction(input: {
+  title: string;
+  caption: string;
+  category: string;
+  mediaType: 'image' | 'video';
+  storagePath?: string | null;
+  externalUrl?: string | null;
+  isFeatured?: boolean;
+}): Promise<ActionResult<{ id: string }>> {
+  const staff = await getStaffContext();
+  if (!staff || (staff.role !== 'owner' && staff.role !== 'editor')) {
+    return { ok: false, error: { code: 'FORBIDDEN', message: 'Owner or Editor role required.' } };
+  }
+
+  const cleanExternal = sanitizePlainText(input.externalUrl ?? '', 500);
+  if (cleanExternal && !/^https?:\/\//i.test(cleanExternal)) {
+    return { ok: false, error: { code: 'INVALID_URL', message: 'Video/media URL must start with https:// or http://.' } };
+  }
+
+  if (!input.storagePath && !cleanExternal) {
+    return { ok: false, error: { code: 'MISSING_MEDIA', message: 'Upload a file or provide a media URL.' } };
+  }
+
+  const { client, schoolId } = await getDbForSchool(staff.schoolId);
+  const { data, error } = await client
+    .from('gallery_images')
+    .insert({
+      school_id: schoolId,
+      title: sanitizePlainText(input.title, 160),
+      caption: sanitizePlainText(input.caption, 400),
+      category: sanitizePlainText(input.category || 'Campus Life', 80),
+      media_type: input.mediaType,
+      storage_path: input.storagePath || null,
+      external_url: cleanExternal || null,
+      is_featured: Boolean(input.isFeatured),
+    })
+    .select('id')
+    .single();
+
+  if (error || !data) {
+    return { ok: false, error: { code: 'DB_ERROR', message: 'Could not save gallery item.' } };
+  }
+
+  await writeAuditLog({
+    schoolId,
+    actorUserId: staff.userId,
+    action: 'gallery.created',
+    targetTable: 'gallery_images',
+    targetId: String(data.id),
+  });
+
+  revalidatePath(`/s/${staff.schoolSlug}`, 'layout');
+  revalidatePath('/admin');
+  return { ok: true, data: { id: String(data.id) } };
+}
+
+export async function softDeleteGalleryItemAction(itemId: string): Promise<ActionResult<{ deleted: boolean }>> {
+  const staff = await getStaffContext();
+  if (!staff || (staff.role !== 'owner' && staff.role !== 'editor')) {
+    return { ok: false, error: { code: 'FORBIDDEN', message: 'Owner or Editor role required.' } };
+  }
+
+  const { client, schoolId } = await getDbForSchool(staff.schoolId);
+  const { error } = await client
+    .from('gallery_images')
+    .update({ deleted_at: new Date().toISOString() })
+    .eq('id', itemId)
+    .eq('school_id', schoolId);
+
+  if (error) {
+    return { ok: false, error: { code: 'DB_ERROR', message: 'Failed to remove gallery item.' } };
+  }
+
+  await writeAuditLog({
+    schoolId,
+    actorUserId: staff.userId,
+    action: 'gallery.deleted',
+    targetTable: 'gallery_images',
+    targetId: itemId,
+  });
+
+  revalidatePath(`/s/${staff.schoolSlug}`, 'layout');
+  revalidatePath('/admin');
+  return { ok: true, data: { deleted: true } };
+}
+
+export async function resolveContactMessageAction(messageId: string): Promise<ActionResult<{ updated: boolean }>> {
+  const staff = await getStaffContext();
+  if (!staff || (staff.role !== 'owner' && staff.role !== 'editor')) {
+    return { ok: false, error: { code: 'FORBIDDEN', message: 'Owner or Editor role required.' } };
+  }
+
+  const { client, schoolId } = await getDbForSchool(staff.schoolId);
+  const { error } = await client
+    .from('contact_messages')
+    .update({ status: 'resolved' })
+    .eq('id', messageId)
+    .eq('school_id', schoolId);
+
+  if (error) {
+    return { ok: false, error: { code: 'DB_ERROR', message: 'Failed to update inquiry status.' } };
+  }
+
+  await writeAuditLog({
+    schoolId,
+    actorUserId: staff.userId,
+    action: 'contact.resolved',
+    targetTable: 'contact_messages',
+    targetId: messageId,
+  });
+
+  revalidatePath('/admin');
+  return { ok: true, data: { updated: true } };
+}
+
+export async function enrollAdmittedApplicantAction(
+  applicationId: string
+): Promise<ActionResult<{ studentId: string; admissionNumber: string; alreadyEnrolled: boolean }>> {
+  const staff = await getStaffContext();
+  if (!staff || (staff.role !== 'owner' && staff.role !== 'editor')) {
+    return { ok: false, error: { code: 'FORBIDDEN', message: 'Owner or Editor role required.' } };
+  }
+
+  const { client, schoolId } = await getDbForSchool(staff.schoolId);
+  const { data: app } = await client
+    .from('admission_applications')
+    .select(
+      'id, application_number, student_first_name, student_last_name, student_other_name, gender, section, class_applying, parent_name, parent_phone, parent_email'
+    )
+    .eq('id', applicationId)
+    .eq('school_id', schoolId)
+    .is('deleted_at', null)
+    .maybeSingle();
+
+  if (!app) {
+    return { ok: false, error: { code: 'NOT_FOUND', message: 'Application not found.' } };
+  }
+
+  const { data: existingStudent } = await client
+    .from('students')
+    .select('id, admission_number')
+    .eq('school_id', schoolId)
+    .eq('external_student_ref', String(app.application_number))
+    .is('deleted_at', null)
+    .maybeSingle();
+
+  if (existingStudent) {
+    return {
+      ok: true,
+      data: {
+        studentId: String(existingStudent.id),
+        admissionNumber: String(existingStudent.admission_number),
+        alreadyEnrolled: true,
+      },
+    };
+  }
+
+  const prefix = staff.schoolSlug
+    .split('-')
+    .map((p) => p[0] ?? '')
+    .join('')
+    .toUpperCase()
+    .slice(0, 4) || 'SCH';
+  const admissionNumber = `${prefix}-${new Date().getFullYear()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+
+  const { data: student, error } = await client
+    .from('students')
+    .insert({
+      school_id: schoolId,
+      admission_number: admissionNumber,
+      first_name: String(app.student_first_name),
+      last_name: String(app.student_last_name),
+      other_name: String(app.student_other_name ?? ''),
+      gender: app.gender === 'Male' ? 'Male' : 'Female',
+      section: String(app.section),
+      class_name: String(app.class_applying),
+      arm_name: 'A',
+      guardian_name: String(app.parent_name ?? ''),
+      guardian_phone: String(app.parent_phone ?? ''),
+      guardian_email: String(app.parent_email ?? ''),
+      qr_token: `QR-${admissionNumber}`,
+      attendance_restricted: false,
+      external_student_ref: String(app.application_number),
+      status: 'active',
+    })
+    .select('id, admission_number')
+    .single();
+
+  if (error || !student) {
+    return { ok: false, error: { code: 'DB_ERROR', message: 'Could not enroll applicant as student.' } };
+  }
+
+  await client
+    .from('admission_applications')
+    .update({ status: 'admitted' })
+    .eq('id', applicationId)
+    .eq('school_id', schoolId);
+
+  await writeAuditLog({
+    schoolId,
+    actorUserId: staff.userId,
+    action: 'admission.enrolled_to_student',
+    targetTable: 'students',
+    targetId: String(student.id),
+    metadata: { application_number: String(app.application_number) },
+  });
+
+  revalidatePath('/admin');
+  return {
+    ok: true,
+    data: {
+      studentId: String(student.id),
+      admissionNumber: String(student.admission_number),
+      alreadyEnrolled: false,
+    },
+  };
 }
 
 export async function setSchoolLifecycleStatusAction(

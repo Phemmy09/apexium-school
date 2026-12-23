@@ -1,6 +1,8 @@
 import 'server-only';
 import { getPublicEnv, getServerEnv } from '@/lib/env';
 
+const CLOUDFLARE_TEST_SECRET = '1x0000000000000000000000000000000AA';
+
 /**
  * Verify Cloudflare Turnstile CAPTCHA token on public form submissions.
  */
@@ -8,8 +10,12 @@ export async function verifyTurnstileToken(token: string, remoteIp?: string): Pr
   const serverEnv = getServerEnv();
   const publicEnv = getPublicEnv();
 
-  // Allow Cloudflare's official test secret key in local/staging environments
+  // Allow missing token only in local environment when unconfigured or using Cloudflare's official test secret
   if (!serverEnv.TURNSTILE_SECRET_KEY) {
+    return publicEnv.NEXT_PUBLIC_APP_ENV === 'local';
+  }
+
+  if (serverEnv.TURNSTILE_SECRET_KEY === CLOUDFLARE_TEST_SECRET && !token) {
     return publicEnv.NEXT_PUBLIC_APP_ENV === 'local';
   }
 

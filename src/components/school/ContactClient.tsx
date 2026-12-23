@@ -3,11 +3,13 @@
 import { useState } from 'react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { TurnstileWidget } from '@/components/security/TurnstileWidget';
 
 export function ContactClient({ schoolSlug }: { schoolSlug: string }) {
   const [sending, setSending] = useState(false);
   const [statusMsg, setStatusMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+  const [turnstileToken, setTurnstileToken] = useState('');
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -28,6 +30,7 @@ export function ContactClient({ schoolSlug }: { schoolSlug: string }) {
           subject: String(fd.get('subject') ?? ''),
           message: String(fd.get('message') ?? ''),
           honeypot: String(fd.get('company') ?? ''),
+          turnstile_token: turnstileToken,
         }),
       });
       const json = (await res.json()) as { ok: boolean; error?: { message: string } };
@@ -67,6 +70,9 @@ export function ContactClient({ schoolSlug }: { schoolSlug: string }) {
         <div className="sm:col-span-2">
           <label className="block text-xs font-semibold mb-1">Message *</label>
           <textarea name="message" rows={4} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" required />
+        </div>
+        <div className="sm:col-span-2">
+          <TurnstileWidget onToken={setTurnstileToken} />
         </div>
         {statusMsg && (
           <div className="sm:col-span-2 rounded-lg bg-emerald-50 border border-emerald-200 p-3 text-sm text-emerald-800">

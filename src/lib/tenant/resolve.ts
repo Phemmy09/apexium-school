@@ -101,7 +101,7 @@ export const getCurrentSchool = cache(async (slug: string): Promise<SchoolContex
   const { data: settingsData, error: settingsError } = await client
     .from('school_settings')
     .select(
-      'id, school_id, logo_path, colors, tagline, motto, vision, mission, campus_address, same_campus_note, contact_email, leadership_email, phone_primary, whatsapp_number, social_links, school_code, paystack_subaccount_code, bank_payment_instructions, privacy_notice, feature_flags'
+      'id, school_id, logo_path, stamp_path, principal_signature_path, colors, tagline, motto, vision, mission, campus_address, same_campus_note, contact_email, leadership_email, phone_primary, whatsapp_number, social_links, school_code, paystack_subaccount_code, monnify_subaccount_code, bank_account_number, bank_name, bank_payment_instructions, privacy_notice, ca1_max, ca2_max, exam_max, use_result_pins, ai_token_balance, portal_toggles, feature_flags'
     )
     .eq('school_id', school.id)
     .maybeSingle();

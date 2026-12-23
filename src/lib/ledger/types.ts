@@ -139,6 +139,8 @@ export interface PrintableReceiptData {
   school_name: string;
   school_secondary_name: string | null;
   school_logo_url: string | null;
+  school_stamp_url?: string | null;
+  principal_signature_url?: string | null;
   school_address: string;
   school_email: string;
   school_phone: string;

@@ -7,7 +7,12 @@ import {
   createNoticeAction,
   softDeleteNoticeAction,
   updateApplicationStatusAction,
+  createGalleryItemAction,
+  softDeleteGalleryItemAction,
+  resolveContactMessageAction,
+  enrollAdmittedApplicantAction,
 } from '@/app/actions/admin';
+import { getPublicAssetUrl } from '@/lib/tenant/assets';
 import { formatLagosDate } from '@/lib/format';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -49,6 +54,29 @@ export interface ApplicationRow {
   created_at: string;
 }
 
+export interface GalleryItemRow {
+  id: string;
+  title: string;
+  caption: string;
+  category: string;
+  media_type: 'image' | 'video';
+  storage_path: string | null;
+  external_url: string | null;
+  is_featured: boolean;
+  created_at: string;
+}
+
+export interface ContactMessageRow {
+  id: string;
+  full_name: string;
+  email: string;
+  phone: string;
+  subject: string;
+  message: string;
+  status: string;
+  created_at: string;
+}
+
 export function StaffAdminClient({
   schoolId,
   schoolSlug,
@@ -76,6 +104,8 @@ export function StaffAdminClient({
   inventory,
   notices,
   applications,
+  galleryItems,
+  contactMessages,
 }: {
   schoolId: string;
   schoolSlug: string;
@@ -110,11 +140,14 @@ export function StaffAdminClient({
   inventory: InventoryItemRow[];
   notices: Notice[];
   applications: ApplicationRow[];
+  galleryItems: GalleryItemRow[];
+  contactMessages: ContactMessageRow[];
 }) {
   const [tab, setTab] = useState<
     'portal' | 'results' | 'cbt' | 'attendance' | 'bursary' | 'ai' | 'website' | 'control'
   >('portal');
   const [feedback, setFeedback] = useState('');
+  const [uploadingMedia, setUploadingMedia] = useState(false);
 
   async function handleLogout() {
     if (localPreview) {
@@ -187,7 +220,7 @@ export function StaffAdminClient({
           { id: 'attendance', label: 'Attendance & cPanel' },
           { id: 'bursary', label: 'Bursary & Accounts' },
           { id: 'ai', label: 'AI Teaching Assistant' },
-          { id: 'website', label: 'Admissions & Notices' },
+          { id: 'website', label: 'Website, Gallery & Inbox' },
           { id: 'control', label: 'Control Panel' },
         ].map((t) => (
           <button
@@ -283,113 +316,298 @@ export function StaffAdminClient({
       )}
 
       {tab === 'website' && (
-        <div className="grid gap-6 lg:grid-cols-2">
-          <div className="space-y-4">
-            {canWrite && (
-              <Card>
-                <h2 className="font-bold text-lg mb-4">Publish Daily Notice</h2>
-                <form onSubmit={handleCreateNotice} className="grid gap-3 sm:grid-cols-2">
-                  <input name="title" placeholder="Notice Title *" className="sm:col-span-2 rounded-lg border border-slate-300 px-3 py-2 text-sm" required />
-                  <select name="category" className="rounded-lg border border-slate-300 px-3 py-2 text-sm">
-                    <option value="general">General</option>
-                    <option value="urgent">Urgent</option>
-                    <option value="montessori">Montessori</option>
-                    <option value="primary">Primary</option>
-                    <option value="college">College</option>
-                  </select>
-                  <input type="date" name="event_date" className="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-                  <textarea name="body" rows={3} placeholder="Notice details *" className="sm:col-span-2 rounded-lg border border-slate-300 px-3 py-2 text-sm" required />
-                  <label className="flex items-center gap-2 text-xs font-medium">
-                    <input type="checkbox" name="pinned" /> Pin to top
-                  </label>
-                  <div className="sm:col-span-2">
-                    <Button type="submit" size="sm">Publish Notice</Button>
-                  </div>
-                </form>
-              </Card>
-            )}
-            <div className="space-y-3">
-              {notices.map((n) => (
-                <Card key={n.id} className="flex flex-wrap items-start justify-between gap-4">
-                  <div>
-                    <Badge variant="gold">{n.category}</Badge>
-                    <h3 className="font-bold mt-1">{n.title}</h3>
-                    <p className="text-xs text-slate-600 mt-1">{n.body}</p>
-                  </div>
-                  {canWrite && (
-                    <Button
-                      variant="destructive"
-                      size="sm"
-                      onClick={async () => {
-                        await softDeleteNoticeAction(n.id);
-                        window.location.reload();
-                      }}
-                    >
-                      Remove
-                    </Button>
-                  )}
+        <div className="space-y-8">
+          <div className="grid gap-6 lg:grid-cols-2">
+            <div className="space-y-4">
+              {canWrite && (
+                <Card>
+                  <h2 className="font-bold text-lg mb-4">Publish Daily Notice</h2>
+                  <form onSubmit={handleCreateNotice} className="grid gap-3 sm:grid-cols-2">
+                    <input name="title" placeholder="Notice Title *" className="sm:col-span-2 rounded-lg border border-slate-300 px-3 py-2 text-sm" required />
+                    <select name="category" className="rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                      <option value="general">General</option>
+                      <option value="urgent">Urgent</option>
+                      <option value="montessori">Montessori</option>
+                      <option value="primary">Primary</option>
+                      <option value="college">College</option>
+                    </select>
+                    <input type="date" name="event_date" className="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+                    <textarea name="body" rows={3} placeholder="Notice details *" className="sm:col-span-2 rounded-lg border border-slate-300 px-3 py-2 text-sm" required />
+                    <label className="flex items-center gap-2 text-xs font-medium">
+                      <input type="checkbox" name="pinned" /> Pin to top
+                    </label>
+                    <div className="sm:col-span-2">
+                      <Button type="submit" size="sm">Publish Notice</Button>
+                    </div>
+                  </form>
                 </Card>
-              ))}
+              )}
+              <div className="space-y-3">
+                {notices.map((n) => (
+                  <Card key={n.id} className="flex flex-wrap items-start justify-between gap-4">
+                    <div>
+                      <Badge variant="gold">{n.category}</Badge>
+                      <h3 className="font-bold mt-1">{n.title}</h3>
+                      <p className="text-xs text-slate-600 mt-1">{n.body}</p>
+                    </div>
+                    {canWrite && (
+                      <Button
+                        variant="destructive"
+                        size="sm"
+                        onClick={async () => {
+                          await softDeleteNoticeAction(n.id);
+                          window.location.reload();
+                        }}
+                      >
+                        Remove
+                      </Button>
+                    )}
+                  </Card>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-4">
+              <Card className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="font-bold text-lg">Admission Forms</h2>
+                  <p className="text-xs text-slate-600">
+                    Public form URL: <code>/s/{schoolSlug}/admissions</code>
+                  </p>
+                </div>
+                <Link href={`/s/${schoolSlug}/admissions`} target="_blank" className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold">
+                  Open Form ↗
+                </Link>
+              </Card>
+              {applications.length === 0 ? (
+                <Card className="text-sm text-slate-600">Admission form has not been filled yet.</Card>
+              ) : (
+                applications.map((a) => (
+                  <Card key={a.id} className="space-y-3">
+                    <div className="flex flex-wrap justify-between gap-2">
+                      <div>
+                        <strong>{a.student_first_name} {a.student_last_name}</strong>{' '}
+                        <Badge variant="gold">{a.application_number}</Badge>
+                      </div>
+                      <Badge variant="emerald">{a.section} — {a.class_applying}</Badge>
+                    </div>
+                    <p className="text-xs text-slate-600">
+                      Parent: {a.parent_name} • {a.parent_phone} • {formatLagosDate(a.created_at)}
+                    </p>
+                    {canWrite && (
+                      <div className="space-y-2">
+                        <form
+                          onSubmit={async (e) => {
+                            e.preventDefault();
+                            const fd = new FormData(e.currentTarget);
+                            const res = await updateApplicationStatusAction({
+                              applicationId: a.id,
+                              status: String(fd.get('status')) as ApplicationRow['status'] as 'pending',
+                              staffNotes: String(fd.get('staff_notes') ?? ''),
+                            });
+                            setFeedback(res.ok ? `Updated ${a.application_number}` : res.error.message);
+                          }}
+                          className="flex flex-wrap gap-2"
+                        >
+                          <select name="status" defaultValue={a.status} className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs">
+                            <option value="pending">pending</option>
+                            <option value="under_review">under_review</option>
+                            <option value="interview_scheduled">interview_scheduled</option>
+                            <option value="admitted">admitted</option>
+                            <option value="waitlisted">waitlisted</option>
+                            <option value="declined">declined</option>
+                          </select>
+                          <input name="staff_notes" defaultValue={a.staff_notes} placeholder="Screening note" className="flex-1 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs" />
+                          <Button type="submit" size="sm">Save</Button>
+                        </form>
+                        <Button
+                          type="button"
+                          variant="dark"
+                          size="sm"
+                          onClick={async () => {
+                            const res = await enrollAdmittedApplicantAction(a.id);
+                            if (res.ok) {
+                              setFeedback(
+                                res.data.alreadyEnrolled
+                                  ? `Already enrolled as ${res.data.admissionNumber}.`
+                                  : `Enrolled as active student (${res.data.admissionNumber}).`
+                              );
+                              window.location.reload();
+                            } else {
+                              setFeedback(res.error.message);
+                            }
+                          }}
+                        >
+                          Enroll as Student
+                        </Button>
+                      </div>
+                    )}
+                  </Card>
+                ))
+              )}
             </div>
           </div>
 
-          <div className="space-y-4">
-            <Card className="flex flex-wrap items-center justify-between gap-2">
+          {/* Photo & Video Gallery Manager */}
+          <Card className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 className="font-bold text-lg">Admission Forms</h2>
+                <h2 className="font-bold text-lg">Photo &amp; Video Gallery Manager</h2>
                 <p className="text-xs text-slate-600">
-                  Public form URL: <code>/s/{schoolSlug}/admissions</code>
+                  Upload JPG/PNG/WebP photos or MP4 clips (or paste a direct video URL) to showcase on <code>/s/{schoolSlug}/gallery</code>.
                 </p>
               </div>
-              <Link href={`/s/${schoolSlug}/admissions`} target="_blank" className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold">
-                Open Form ↗
+              <Link href={`/s/${schoolSlug}/gallery`} target="_blank" className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold">
+                View Public Gallery ↗
               </Link>
-            </Card>
-            {applications.length === 0 ? (
-              <Card className="text-sm text-slate-600">Admission form has not been filled yet.</Card>
-            ) : (
-              applications.map((a) => (
-                <Card key={a.id} className="space-y-3">
-                  <div className="flex flex-wrap justify-between gap-2">
-                    <div>
-                      <strong>{a.student_first_name} {a.student_last_name}</strong>{' '}
-                      <Badge variant="gold">{a.application_number}</Badge>
-                    </div>
-                    <Badge variant="emerald">{a.section} — {a.class_applying}</Badge>
-                  </div>
-                  <p className="text-xs text-slate-600">
-                    Parent: {a.parent_name} • {a.parent_phone} • {formatLagosDate(a.created_at)}
-                  </p>
-                  {canWrite && (
-                    <form
-                      onSubmit={async (e) => {
-                        e.preventDefault();
-                        const fd = new FormData(e.currentTarget);
-                        await updateApplicationStatusAction({
-                          applicationId: a.id,
-                          status: String(fd.get('status')) as ApplicationRow['status'] as 'pending',
-                          staffNotes: String(fd.get('staff_notes') ?? ''),
-                        });
-                        setFeedback(`Updated ${a.application_number}`);
-                      }}
-                      className="flex flex-wrap gap-2"
-                    >
-                      <select name="status" defaultValue={a.status} className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs">
-                        <option value="pending">pending</option>
-                        <option value="under_review">under_review</option>
-                        <option value="interview_scheduled">interview_scheduled</option>
-                        <option value="admitted">admitted</option>
-                        <option value="waitlisted">waitlisted</option>
-                        <option value="declined">declined</option>
-                      </select>
-                      <input name="staff_notes" defaultValue={a.staff_notes} placeholder="Screening note" className="flex-1 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs" />
-                      <Button type="submit" size="sm">Save</Button>
-                    </form>
-                  )}
-                </Card>
-              ))
+            </div>
+
+            {canWrite && (
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  setFeedback('');
+                  setUploadingMedia(true);
+                  const form = e.currentTarget;
+                  const fd = new FormData(form);
+                  try {
+                    let storagePath: string | null = null;
+                    let mediaType: 'image' | 'video' = String(fd.get('media_type')) === 'video' ? 'video' : 'image';
+                    const file = fd.get('file');
+                    if (file instanceof File && file.size > 0) {
+                      const uploadFd = new FormData();
+                      uploadFd.append('file', file);
+                      uploadFd.append('folder', 'gallery');
+                      const upRes = await fetch('/api/admin/upload', { method: 'POST', body: uploadFd });
+                      const upJson = (await upRes.json()) as {
+                        ok: boolean;
+                        data?: { storage_path: string; media_type: 'image' | 'video' };
+                        error?: { message: string };
+                      };
+                      if (!upRes.ok || !upJson.ok || !upJson.data) {
+                        throw new Error(upJson.error?.message || 'Upload failed.');
+                      }
+                      storagePath = upJson.data.storage_path;
+                      mediaType = upJson.data.media_type;
+                    }
+                    const saveRes = await createGalleryItemAction({
+                      title: String(fd.get('title') ?? ''),
+                      caption: String(fd.get('caption') ?? ''),
+                      category: String(fd.get('category') ?? 'Campus Life'),
+                      mediaType,
+                      storagePath,
+                      externalUrl: String(fd.get('external_url') ?? ''),
+                      isFeatured: fd.get('is_featured') === 'on',
+                    });
+                    if (!saveRes.ok) throw new Error(saveRes.error.message);
+                    form.reset();
+                    window.location.reload();
+                  } catch (err) {
+                    setFeedback(err instanceof Error ? err.message : 'Failed adding gallery item.');
+                  } finally {
+                    setUploadingMedia(false);
+                  }
+                }}
+                className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 rounded-xl bg-slate-50 p-4 border border-slate-200"
+              >
+                <input name="title" placeholder="Title *" className="rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white" required />
+                <input name="category" defaultValue="Campus Life" placeholder="Category (e.g. Career Day)" className="rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white" />
+                <select name="media_type" className="rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white">
+                  <option value="image">Image</option>
+                  <option value="video">Video</option>
+                </select>
+                <input name="caption" placeholder="Short caption" className="sm:col-span-2 rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white" />
+                <input name="external_url" placeholder="Direct video/image URL (optional)" className="rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white" />
+                <div className="sm:col-span-2">
+                  <input type="file" name="file" accept="image/jpeg,image/png,image/webp,video/mp4" className="w-full text-xs" />
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <label className="flex items-center gap-1.5 text-xs font-medium">
+                    <input type="checkbox" name="is_featured" /> Featured
+                  </label>
+                  <Button type="submit" size="sm" disabled={uploadingMedia}>
+                    {uploadingMedia ? 'Uploading...' : 'Add to Gallery'}
+                  </Button>
+                </div>
+              </form>
             )}
-          </div>
+
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {galleryItems.map((item) => {
+                const url = item.external_url || getPublicAssetUrl(item.storage_path);
+                return (
+                  <div key={item.id} className="rounded-xl border border-slate-200 overflow-hidden bg-white flex flex-col">
+                    <div className="h-36 bg-slate-900">
+                      {url && item.media_type === 'video' ? (
+                        <video src={url} className="h-full w-full object-cover" controls />
+                      ) : url ? (
+                        <img src={url} alt={item.title} className="h-full w-full object-cover" />
+                      ) : null}
+                    </div>
+                    <div className="p-3 space-y-1 flex-1 flex flex-col">
+                      <div className="flex items-center justify-between gap-1">
+                        <Badge variant="gold">{item.category}</Badge>
+                        {item.is_featured && <Badge variant="emerald">Featured</Badge>}
+                      </div>
+                      <strong className="text-sm">{item.title}</strong>
+                      <p className="text-xs text-slate-600 line-clamp-2">{item.caption}</p>
+                      {canWrite && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await softDeleteGalleryItemAction(item.id);
+                            window.location.reload();
+                          }}
+                          className="mt-auto pt-2 text-left text-xs font-semibold text-red-700 hover:underline cursor-pointer"
+                        >
+                          Remove
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </Card>
+
+          {/* Parent Contact Inquiries Inbox */}
+          <Card className="space-y-4">
+            <h2 className="font-bold text-lg">Parent Contact Inquiries Inbox</h2>
+            {contactMessages.length === 0 ? (
+              <p className="text-sm text-slate-600">No inquiries submitted yet.</p>
+            ) : (
+              <div className="space-y-3">
+                {contactMessages.map((msg) => (
+                  <div key={msg.id} className="rounded-xl border border-slate-200 p-4 flex flex-wrap items-start justify-between gap-4">
+                    <div className="space-y-1 max-w-2xl">
+                      <div className="flex items-center gap-2">
+                        <strong className="text-sm">{msg.subject}</strong>
+                        <Badge variant={msg.status === 'resolved' ? 'emerald' : 'gold'}>{msg.status}</Badge>
+                      </div>
+                      <p className="text-xs text-slate-600">
+                        From: {msg.full_name} ({msg.email}{msg.phone ? ` • ${msg.phone}` : ''}) • {formatLagosDate(msg.created_at)}
+                      </p>
+                      <p className="text-sm text-slate-800 whitespace-pre-line">{msg.message}</p>
+                    </div>
+                    {canWrite && msg.status !== 'resolved' && (
+                      <Button
+                        type="button"
+                        variant="dark"
+                        size="sm"
+                        onClick={async () => {
+                          const res = await resolveContactMessageAction(msg.id);
+                          if (res.ok) window.location.reload();
+                          else setFeedback(res.error.message);
+                        }}
+                      >
+                        Mark Resolved
+                      </Button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
         </div>
       )}
 

@@ -10,17 +10,21 @@ export const revalidate = 60;
 
 export default async function SchoolPortalPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{ payment_ref?: string }>;
 }) {
   const { slug } = await params;
+  const { payment_ref: paymentRef } = await searchParams;
   const ctx = await getCurrentSchool(slug);
   if (!ctx) notFound();
 
+  const localPreview = isLocalPreviewMode();
   const schoolId = ctx.school.id;
   // Use service-role on live Supabase strictly filtered by school_id and projecting only public-safe columns
   // (never exposing cbt_questions.correct_index or elearning_lessons.access_pin/content_body to anon visitors).
-  const client = isLocalPreviewMode() ? (await getDbForSchool(schoolId)).client : createSupabaseAdminClient();
+  const client = localPreview ? (await getDbForSchool(schoolId)).client : createSupabaseAdminClient();
   const [feeRes, cbtRes, questionsRes, lessonsRes] = await Promise.all([
     client
       .from('fee_items')
@@ -113,6 +117,8 @@ export default async function SchoolPortalPage({
         feeItems={feeRes.data ?? []}
         cbtAssessments={cbtAssessments}
         elearningLessons={elearningLessons}
+        isLocalPreview={localPreview}
+        paymentRef={paymentRef ?? ''}
       />
     </div>
   );

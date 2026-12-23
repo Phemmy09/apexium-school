@@ -252,6 +252,18 @@ export function SchoolShell({ ctx, programs, children }: SchoolShellProps) {
           © {new Date().getFullYear()} {school.name}. Built-in Digital School Portal &amp; Bursary.
         </div>
       </footer>
+
+      {settings.whatsapp_number && (
+        <a
+          href={`https://wa.me/${settings.whatsapp_number.replace(/[^\d]/g, '')}?text=${encodeURIComponent(`Hello ${school.name}, I would like to make an inquiry.`)}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Chat on WhatsApp"
+          className="fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-full bg-emerald-600 px-4 py-3 text-xs font-bold text-white shadow-xl hover:bg-emerald-700 transition print:hidden"
+        >
+          <span>WhatsApp Us</span>
+        </a>
+      )}
     </div>
   );
 }

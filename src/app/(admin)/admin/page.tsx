@@ -3,7 +3,12 @@ import { getDbForSchool } from '@/lib/tenant/db';
 import { isLocalPreviewMode } from '@/lib/tenant/local-preview';
 import { getLedgerService } from '@/lib/ledger';
 import { StaffLoginCard } from '@/components/admin/StaffLoginCard';
-import { StaffAdminClient, type ApplicationRow } from '@/components/admin/StaffAdminClient';
+import {
+  StaffAdminClient,
+  type ApplicationRow,
+  type ContactMessageRow,
+  type GalleryItemRow,
+} from '@/components/admin/StaffAdminClient';
 import type { Notice, SchoolSettings } from '@/types/database';
 import type { LedgerPaymentRow, StudentRow } from '@/lib/ledger/types';
 import type { ClassSpec } from '@/components/admin/SchoolPortalTab';
@@ -49,6 +54,8 @@ export default async function StaffAdminPage({
     elearningRes,
     noticesRes,
     appsRes,
+    galleryRes,
+    contactRes,
     paymentsRes,
     sessionsTermsRes,
     summaryRes,
@@ -140,6 +147,20 @@ export default async function StaffAdminPage({
       .order('created_at', { ascending: false })
       .limit(50),
     client
+      .from('gallery_images')
+      .select('id, title, caption, category, media_type, storage_path, external_url, is_featured, created_at')
+      .eq('school_id', schoolId)
+      .is('deleted_at', null)
+      .order('created_at', { ascending: false })
+      .limit(50),
+    client
+      .from('contact_messages')
+      .select('id, full_name, email, phone, subject, message, status, created_at')
+      .eq('school_id', schoolId)
+      .is('deleted_at', null)
+      .order('created_at', { ascending: false })
+      .limit(50),
+    client
       .from('payments')
       .select('*')
       .eq('school_id', schoolId)
@@ -203,6 +224,8 @@ export default async function StaffAdminPage({
           inventory={inventoryRes.ok ? inventoryRes.data : []}
           notices={(noticesRes.data ?? []) as Notice[]}
           applications={(appsRes.data ?? []) as ApplicationRow[]}
+          galleryItems={(galleryRes.data ?? []) as GalleryItemRow[]}
+          contactMessages={(contactRes.data ?? []) as ContactMessageRow[]}
         />
       </div>
     </div>

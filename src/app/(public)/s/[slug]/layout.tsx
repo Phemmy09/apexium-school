@@ -1,7 +1,38 @@
+import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { getCurrentSchool } from '@/lib/tenant/resolve';
+import { getCurrentSchool, getPublicAssetUrl } from '@/lib/tenant/resolve';
 import { getDbForSchool } from '@/lib/tenant/db';
 import { SchoolShell } from '@/components/school/SchoolShell';
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  const ctx = await getCurrentSchool(slug);
+  if (!ctx) return { title: 'School Site' };
+
+  const title = ctx.school.secondary_name
+    ? `${ctx.school.name} & ${ctx.school.secondary_name}`
+    : ctx.school.name;
+  const description =
+    ctx.settings.tagline ||
+    ctx.settings.mission ||
+    ctx.settings.motto ||
+    `${ctx.school.name} — Online admissions, student portal, results, CBT, and school fees.`;
+  const logoUrl = getPublicAssetUrl(ctx.settings.logo_path);
+
+  return {
+    title,
+    description,
+    openGraph: {
+      title,
+      description,
+      ...(logoUrl ? { images: [{ url: logoUrl, alt: ctx.school.name }] } : {}),
+    },
+  };
+}
 
 export default async function SchoolSiteLayout({
   children,

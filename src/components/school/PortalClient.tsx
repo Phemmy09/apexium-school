@@ -47,6 +47,8 @@ export function PortalClient({
   feeItems,
   cbtAssessments,
   elearningLessons,
+  isLocalPreview = false,
+  paymentRef = '',
 }: {
   schoolSlug: string;
   schoolCode: string;
@@ -58,18 +60,20 @@ export function PortalClient({
   feeItems: FeeItemView[];
   cbtAssessments: PublicCbtItem[];
   elearningLessons: PublicElearningItem[];
+  isLocalPreview?: boolean;
+  paymentRef?: string;
 }) {
   const [selectedFeeId, setSelectedFeeId] = useState(feeItems[0]?.id ?? '');
   const [paying, setPaying] = useState(false);
   const [payError, setPayError] = useState('');
 
   // Native Result Checker State
-  const [admNo, setAdmNo] = useState('GTS-2027-001');
+  const [admNo, setAdmNo] = useState(isLocalPreview ? 'GTS-2027-001' : '');
   const [pinCode, setPinCode] = useState('');
   const [reportError, setReportError] = useState('');
   const [reportLoading, setReportLoading] = useState(false);
   const [reportCard, setReportCard] = useState<{
-    school: { name: string; secondary_name: string | null; motto: string; address: string; logo_url: string | null; ca1_max: number; ca2_max: number; exam_max: number };
+    school: { name: string; secondary_name: string | null; motto: string; address: string; logo_url: string | null; stamp_url?: string | null; signature_url?: string | null; ca1_max: number; ca2_max: number; exam_max: number };
     term: { name: string; next_term_begins_on: string | null };
     student: { admission_number: string; full_name: string; class_name: string; arm_name: string; section: string };
     scores: Array<{ subject: string; ca1: number; ca2: number; exam: number; total: number; grade: string; remark: string }>;
@@ -79,7 +83,7 @@ export function PortalClient({
 
   // CBT Exam State
   const [activeCbtId, setActiveCbtId] = useState(cbtAssessments[0]?.id ?? '');
-  const [cbtAdmNo, setCbtAdmNo] = useState('GTS-2027-001');
+  const [cbtAdmNo, setCbtAdmNo] = useState(isLocalPreview ? 'GTS-2027-001' : '');
   const [cbtAnswers, setCbtAnswers] = useState<Record<number, number>>({});
   const [cbtResult, setCbtResult] = useState<{ student_name: string; score: number; total_marks: number } | null>(null);
   const [cbtError, setCbtError] = useState('');
@@ -218,7 +222,7 @@ export function PortalClient({
             <Badge variant="gold">Result Checker &amp; Report Card</Badge>
             <h2 className="font-serif text-3xl font-bold mt-2">Check Student Termly Result</h2>
             <p className="text-xs text-slate-600">
-              Enter your Admission Number (demo preview: <code>GTS-2027-001</code>) to view and print your official Report Card.
+              Enter your Admission Number{isLocalPreview ? <> (demo preview: <code>GTS-2027-001</code>)</> : ''} to view and print your official Report Card.
               {schoolCode ? ` School Code: ${schoolCode}` : ''}
             </p>
           </div>
@@ -306,6 +310,24 @@ export function PortalClient({
               <div className="rounded-lg bg-slate-50 p-3"><strong>Class Teacher:</strong><p className="mt-1 text-slate-700">{reportCard.comments.class_teacher}</p></div>
               <div className="rounded-lg bg-slate-50 p-3"><strong>Principal&apos;s Report:</strong><p className="mt-1 text-slate-700">{reportCard.comments.principal}</p></div>
             </div>
+            {(reportCard.school.stamp_url || reportCard.school.signature_url) && (
+              <div className="flex flex-wrap items-end justify-end gap-8 pt-3 border-t border-slate-200">
+                {reportCard.school.stamp_url && (
+                  <div className="text-center">
+                    <img src={reportCard.school.stamp_url} alt="School Stamp" className="h-16 w-16 mx-auto object-contain" />
+                    <span className="text-[10px] uppercase tracking-wider text-slate-500">Official Stamp</span>
+                  </div>
+                )}
+                {reportCard.school.signature_url && (
+                  <div className="text-center">
+                    <img src={reportCard.school.signature_url} alt="Principal Signature" className="h-12 w-auto mx-auto object-contain" />
+                    <span className="block border-t border-slate-400 pt-1 text-[10px] uppercase tracking-wider text-slate-500">
+                      Principal&apos;s Signature
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         )}
       </Card>
@@ -434,6 +456,28 @@ export function PortalClient({
           </div>
         </div>
 
+        {paymentRef && (
+          <Card className="border-2 border-emerald-400 bg-emerald-50 flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <CheckCircle2 className="h-6 w-6 text-emerald-700 shrink-0 mt-0.5" />
+              <div>
+                <strong className="block text-emerald-950">Payment Submitted ({paymentRef})</strong>
+                <p className="text-xs text-emerald-900">
+                  Once confirmed by your payment provider (usually within seconds), your official receipt is ready to view and print.
+                </p>
+              </div>
+            </div>
+            <a
+              href={`/s/${schoolSlug}/receipts/${encodeURIComponent(paymentRef)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="rounded-lg bg-emerald-700 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-800"
+            >
+              Open Printable Receipt ↗
+            </a>
+          </Card>
+        )}
+
         {(bankInstructions || bankAccountNumber) && (
           <Card className="bg-amber-50/70 border-amber-200 text-sm text-slate-700 space-y-1">
             {bankInstructions && <p>{bankInstructions}</p>}
@@ -529,7 +573,7 @@ export function PortalClient({
           <Card className="lg:col-span-5 space-y-3">
             <h3 className="font-serif text-xl font-bold">Print Official Fee Receipt</h3>
             <p className="text-xs text-slate-600">
-              Enter your Receipt Number (demo preview: <code>RCP-2027-0001</code>) or transaction reference to print a verified receipt with the school crest logo.
+              Enter your Receipt Number{isLocalPreview ? <> (demo preview: <code>RCP-2027-0001</code>)</> : ''} or transaction reference to print a verified receipt with the school crest logo.
             </p>
             <form
               onSubmit={(e) => {

@@ -848,14 +848,30 @@ class LocalPreviewQueryBuilder {
     const matches = (r: GenericRow) => this.filters.every((fn) => fn(r));
     const now = new Date().toISOString();
 
+    const withGenerated = (row: GenericRow): GenericRow => {
+      if (this.tableName === 'fee_structures' && row.total_kobo === undefined) {
+        return { ...row, total_kobo: Number(row.tuition_kobo ?? 0) + Number(row.levy_kobo ?? 0) };
+      }
+      if (this.tableName === 'student_scores' && row.total_score === undefined) {
+        return {
+          ...row,
+          total_score:
+            Number(row.ca1_score ?? 0) + Number(row.ca2_score ?? 0) + Number(row.exam_score ?? 0),
+        };
+      }
+      return row;
+    };
+
     if (this.mode === 'insert') {
-      const inserted = this.payloadRows.map((row) => ({
-        id: (row.id as string) || crypto.randomUUID(),
-        created_at: now,
-        updated_at: now,
-        deleted_at: null,
-        ...row,
-      }));
+      const inserted = this.payloadRows.map((row) =>
+        withGenerated({
+          id: (row.id as string) || crypto.randomUUID(),
+          created_at: now,
+          updated_at: now,
+          deleted_at: null,
+          ...row,
+        })
+      );
       table.push(...inserted);
       writePersistedStore(this.storeSlug, store);
       return { data: inserted, error: null };
@@ -869,16 +885,16 @@ class LocalPreviewQueryBuilder {
           conflictCols.every((c) => existing[c] !== undefined && existing[c] === row[c])
         );
         if (existingIdx >= 0) {
-          table[existingIdx] = { ...table[existingIdx], ...row, updated_at: now };
+          table[existingIdx] = withGenerated({ ...table[existingIdx], ...row, updated_at: now });
           upserted.push(table[existingIdx]!);
         } else {
-          const created = {
+          const created = withGenerated({
             id: (row.id as string) || crypto.randomUUID(),
             created_at: now,
             updated_at: now,
             deleted_at: null,
             ...row,
-          };
+          });
           table.push(created);
           upserted.push(created);
         }

@@ -78,6 +78,25 @@ export function PrintableReceipt({ receipt }: { receipt: PrintableReceiptData })
         </div>
       </div>
 
+      {(receipt.school_stamp_url || receipt.principal_signature_url) && (
+        <div className="flex flex-wrap items-end justify-end gap-8 mb-5">
+          {receipt.school_stamp_url && (
+            <div className="text-center">
+              <img src={receipt.school_stamp_url} alt="Official School Stamp" className="h-16 w-16 mx-auto object-contain" />
+              <span className="text-[10px] uppercase tracking-wider text-slate-500">Official Stamp</span>
+            </div>
+          )}
+          {receipt.principal_signature_url && (
+            <div className="text-center">
+              <img src={receipt.principal_signature_url} alt="Principal Signature" className="h-12 w-auto mx-auto object-contain" />
+              <span className="block border-t border-slate-400 pt-1 text-[10px] uppercase tracking-wider text-slate-500">
+                Authorized Signature
+              </span>
+            </div>
+          )}
+        </div>
+      )}
+
       <div className="flex items-center justify-between text-xs text-slate-500 border-t border-slate-200 pt-4">
         <span>Verified by School Bursary System</span>
         <Button type="button" size="sm" variant="dark" className="print:hidden" onClick={() => window.print()}>

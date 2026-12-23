@@ -129,7 +129,6 @@ export async function saveStudentScoreAction(input: {
       ca1_score: ca1,
       ca2_score: ca2,
       exam_score: exam,
-      total_score: total,
       grade,
       remark,
       teacher_comment: sanitizePlainText(input.teacher_comment || '', 300),
@@ -207,6 +206,7 @@ export async function toggleUseResultPinsAction(usePins: boolean): Promise<Actio
   const { client, schoolId } = await getDbForSchool(staff.schoolId);
   await client.from('school_settings').update({ use_result_pins: usePins }).eq('school_id', schoolId);
   revalidatePath('/admin');
+  revalidatePath(`/s/${staff.schoolSlug}/portal`);
   return { ok: true, data: { updated: true } };
 }
 
@@ -258,6 +258,7 @@ export async function createCbtAssessmentAction(input: {
   }
 
   revalidatePath('/admin');
+  revalidatePath(`/s/${staff.schoolSlug}/portal`);
   return { ok: true, data: { id: String(assessment.id) } };
 }
 
@@ -297,6 +298,7 @@ export async function createElearningLessonAction(input: {
   }
 
   revalidatePath('/admin');
+  revalidatePath(`/s/${staff.schoolSlug}/portal`);
   return { ok: true, data: { id: String(data.id) } };
 }
 
@@ -440,6 +442,7 @@ export async function updatePortalTogglesAndBankAction(input: {
     .eq('school_id', schoolId);
 
   revalidatePath('/admin');
+  revalidatePath(`/s/${staff.schoolSlug}/portal`);
   return { ok: true, data: { updated: true } };
 }
 

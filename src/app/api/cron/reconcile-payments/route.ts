@@ -45,6 +45,12 @@ export async function POST(req: NextRequest) {
           })
           .eq('id', row.id)
           .eq('school_id', row.school_id);
+        if (matches) {
+          await admin.rpc('apply_payment_to_invoice', {
+            p_school_id: row.school_id,
+            p_payment_id: row.id,
+          });
+        }
         reconciled += 1;
       } else if (verified.status === 'failed' || verified.status === 'abandoned') {
         await admin
