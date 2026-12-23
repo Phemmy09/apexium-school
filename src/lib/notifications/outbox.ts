@@ -312,6 +312,8 @@ function renderTemplate(template: string, payload: Record<string, unknown>): Ren
     }
     case 'school_onboarded': {
       const ownerName = String(payload.owner_name ?? 'School Administrator');
+      const planLabel = String(payload.plan_label ?? '').trim();
+      const aiCredits = payload.ai_credits ? Number(payload.ai_credits) : 0;
       const websiteUrl = `${siteUrl}/s/${schoolSlug}`;
       const portalUrl = `${siteUrl}/s/${schoolSlug}/portal`;
       const adminUrl = `${siteUrl}/admin`;
@@ -323,13 +325,26 @@ function renderTemplate(template: string, payload: Record<string, unknown>): Ren
           <p>Dear ${escapeHtml(ownerName)},</p>
           <p>Your school website, online admissions, student/parent portal, CBT exams, e-Learning, and bursary system for <strong>${escapeHtml(schoolName)}</strong> are now live.</p>
           <table width="100%" cellpadding="8" cellspacing="0" style="background:#F8FAFC;border:1px solid #CBD5E1;border-radius:10px;margin:16px 0;font-size:13px;">
+            ${planLabel ? `<tr><td><strong>Selected Plan:</strong></td><td>${escapeHtml(planLabel)}</td></tr>` : ''}
+            ${aiCredits > 0 ? `<tr><td><strong>AI Credits Provisioned:</strong></td><td>${aiCredits.toLocaleString()} credits</td></tr>` : ''}
             <tr><td><strong>Public School Website:</strong></td><td><a href="${escapeHtml(websiteUrl)}">${escapeHtml(websiteUrl)}</a></td></tr>
             <tr><td><strong>Student &amp; Parent Portal:</strong></td><td><a href="${escapeHtml(portalUrl)}">${escapeHtml(portalUrl)}</a></td></tr>
             <tr><td><strong>Staff Admin Dashboard:</strong></td><td><a href="${escapeHtml(adminUrl)}">${escapeHtml(adminUrl)}</a></td></tr>
           </table>
           <p>Log in to the Staff Admin Dashboard to upload your school logo, stamp, signature, customize fees, add classes &amp; subjects, and publish daily notices.</p>
         `,
-        text: `Welcome to Apexium School OS!\n\n${schoolName} is live:\nWebsite: ${websiteUrl}\nPortal: ${portalUrl}\nAdmin Dashboard: ${adminUrl}`,
+        text: [
+          `Welcome to Apexium School OS!`,
+          ``,
+          `${schoolName} is live:`,
+          planLabel ? `Selected Plan: ${planLabel}` : '',
+          aiCredits > 0 ? `AI Credits Provisioned: ${aiCredits.toLocaleString()}` : '',
+          `Website: ${websiteUrl}`,
+          `Portal: ${portalUrl}`,
+          `Admin Dashboard: ${adminUrl}`,
+        ]
+          .filter(Boolean)
+          .join('\n'),
         ctaLabel: 'Open Staff Admin Dashboard',
         ctaUrl: adminUrl,
       };
@@ -342,6 +357,12 @@ function renderTemplate(template: string, payload: Record<string, unknown>): Ren
       const phonePrimary = String(payload.phone_primary ?? '').trim();
       const whatsappNumber = String(payload.whatsapp_number ?? '').trim();
       const preset = String(payload.preset ?? 'unified');
+      const planTier = String(payload.plan_tier ?? '').trim();
+      const billingCycle = String(payload.billing_cycle ?? '').trim();
+      const planLabel = String(payload.plan_label ?? '').trim();
+      const countryName = String(payload.country_name ?? '').trim();
+      const currencyCode = String(payload.currency_code ?? '').trim();
+      const aiCredits = payload.ai_credits ? Number(payload.ai_credits) : 0;
       const ownerName = String(payload.owner_name ?? '').trim();
       const ownerEmail = String(payload.owner_email ?? '').trim();
       const websiteUrl = `${siteUrl}/s/${schoolSlug}`;
@@ -349,7 +370,7 @@ function renderTemplate(template: string, payload: Record<string, unknown>): Ren
       const adminUrl = `${siteUrl}/admin`;
       return {
         fromName: 'Apexium School OS',
-        subject: `New School Onboarded: ${schoolName}`,
+        subject: `New School Onboarded: ${schoolName}${planTier ? ` (${planTier})` : ''}`,
         heading: 'A New School Just Self-Onboarded',
         html: `
           <p>A new school has onboarded on <strong>Apexium School OS</strong>. Full submission details below:</p>
@@ -359,6 +380,9 @@ function renderTemplate(template: string, payload: Record<string, unknown>): Ren
             <tr><td><strong>URL Slug:</strong></td><td style="font-family:monospace;">${escapeHtml(schoolSlug)}</td></tr>
             ${motto ? `<tr><td><strong>Motto:</strong></td><td>${escapeHtml(motto)}</td></tr>` : ''}
             <tr><td><strong>Campus Structure:</strong></td><td>${escapeHtml(preset)}</td></tr>
+            ${planLabel ? `<tr><td><strong>Selected Plan:</strong></td><td>${escapeHtml(planLabel)}</td></tr>` : planTier ? `<tr><td><strong>Selected Plan:</strong></td><td>${escapeHtml(planTier)} ${escapeHtml(billingCycle)}</td></tr>` : ''}
+            ${aiCredits > 0 ? `<tr><td><strong>AI Credits Granted:</strong></td><td>${aiCredits.toLocaleString()} credits</td></tr>` : ''}
+            ${countryName ? `<tr><td><strong>Country / Region:</strong></td><td>${escapeHtml(countryName)}${currencyCode ? ` (${escapeHtml(currencyCode)})` : ''}</td></tr>` : ''}
             ${campusAddress ? `<tr><td><strong>Campus Address:</strong></td><td>${escapeHtml(campusAddress)}</td></tr>` : ''}
             ${contactEmail ? `<tr><td><strong>School Office Email:</strong></td><td>${escapeHtml(contactEmail)}</td></tr>` : ''}
             ${phonePrimary ? `<tr><td><strong>Phone Number:</strong></td><td>${escapeHtml(phonePrimary)}</td></tr>` : ''}
@@ -377,6 +401,9 @@ function renderTemplate(template: string, payload: Record<string, unknown>): Ren
           `Slug: ${schoolSlug}`,
           motto ? `Motto: ${motto}` : '',
           `Preset: ${preset}`,
+          planLabel ? `Plan: ${planLabel}` : planTier ? `Plan: ${planTier} (${billingCycle})` : '',
+          aiCredits > 0 ? `AI Credits Granted: ${aiCredits.toLocaleString()}` : '',
+          countryName ? `Region: ${countryName}${currencyCode ? ` (${currencyCode})` : ''}` : '',
           campusAddress ? `Campus Address: ${campusAddress}` : '',
           contactEmail ? `School Office Email: ${contactEmail}` : '',
           phonePrimary ? `Phone: ${phonePrimary}` : '',

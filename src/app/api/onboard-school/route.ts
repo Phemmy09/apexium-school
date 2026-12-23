@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { checkRateLimit } from '@/lib/security/rate-limit';
 import { verifyTurnstileToken } from '@/lib/security/turnstile';
 import { provisionNewSchool } from '@/lib/tenant/provision';
+import { detectVisitorRegionFromHeaders } from '@/lib/geo/detect-server';
 
 const publicOnboardSchema = z.object({
   name: z.string().trim().min(3, 'Enter your school name.').max(140),
@@ -21,6 +22,11 @@ const publicOnboardSchema = z.object({
   phone_primary: z.string().trim().min(6, 'Enter a school phone number.').max(40),
   whatsapp_number: z.string().trim().max(40).optional().default(''),
   preset: z.enum(['unified', 'primary', 'secondary']).default('unified'),
+  tier_id: z.enum(['starter', 'growth', 'prestige']).default('starter'),
+  billing_cycle: z.enum(['monthly', 'annual']).default('monthly'),
+  country_code: z.string().trim().max(8).optional(),
+  currency_code: z.enum(['NGN', 'GHS', 'KES', 'ZAR', 'GBP', 'USD']).optional(),
+  timezone: z.string().trim().max(80).optional(),
   owner_name: z.string().trim().min(2, 'Enter the school owner or administrator name.').max(120),
   leadership_email: z.string().trim().email('Enter a valid owner email address.'),
   owner_password: z.string().min(8, 'Password must be at least 8 characters.').max(128),
@@ -88,6 +94,11 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const detectedRegion = await detectVisitorRegionFromHeaders(
+    req.headers,
+    parsed.data.country_code
+  );
+
   const result = await provisionNewSchool({
     name: parsed.data.name,
     secondary_name: parsed.data.secondary_name,
@@ -98,6 +109,11 @@ export async function POST(req: NextRequest) {
     phone_primary: parsed.data.phone_primary,
     whatsapp_number: parsed.data.whatsapp_number,
     preset: parsed.data.preset,
+    tier_id: parsed.data.tier_id,
+    billing_cycle: parsed.data.billing_cycle,
+    country_code: parsed.data.country_code || detectedRegion.countryCode,
+    currency_code: parsed.data.currency_code || detectedRegion.currency,
+    timezone: parsed.data.timezone || detectedRegion.timezone,
     owner_name: parsed.data.owner_name,
     leadership_email: parsed.data.leadership_email,
     owner_password: parsed.data.owner_password,
@@ -123,6 +139,12 @@ export async function POST(req: NextRequest) {
         websiteUrl: result.websiteUrl,
         portalUrl: result.portalUrl,
         adminUrl: result.adminUrl,
+        tierId: result.tierId,
+        tierName: result.tierName,
+        billingCycle: result.billingCycle,
+        aiCreditsGranted: result.aiCreditsGranted,
+        currencyCode: result.currencyCode,
+        postTrialPriceLabel: result.postTrialPriceLabel,
       },
     },
     { status: 201 }

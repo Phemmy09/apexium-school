@@ -202,6 +202,48 @@ export function isWhiteLabelTier(portalToggles: unknown): boolean {
   return extractSavedBillingPlan(portalToggles).tierId === 'prestige';
 }
 
+export type SupportedCurrencyCode = 'NGN' | 'GHS' | 'KES' | 'ZAR' | 'GBP' | 'USD';
+
+export function extractSavedRegionCurrency(portalToggles: unknown): {
+  countryCode: string;
+  countryName: string;
+  currencyCode: SupportedCurrencyCode;
+  timezone: string;
+} {
+  const fallback: {
+    countryCode: string;
+    countryName: string;
+    currencyCode: SupportedCurrencyCode;
+    timezone: string;
+  } = {
+    countryCode: 'NG',
+    countryName: 'Nigeria',
+    currencyCode: 'NGN',
+    timezone: 'Africa/Lagos',
+  };
+  if (!portalToggles || typeof portalToggles !== 'object') return fallback;
+  const obj = portalToggles as Record<string, unknown>;
+  const rawRegion = obj.region;
+  const allowedCurrencies = new Set<SupportedCurrencyCode>(['NGN', 'GHS', 'KES', 'ZAR', 'GBP', 'USD']);
+  if (rawRegion && typeof rawRegion === 'object') {
+    const r = rawRegion as Record<string, unknown>;
+    const cc = typeof r.currencyCode === 'string' && allowedCurrencies.has(r.currencyCode as SupportedCurrencyCode)
+      ? (r.currencyCode as SupportedCurrencyCode)
+      : 'NGN';
+    return {
+      countryCode: typeof r.countryCode === 'string' && r.countryCode.trim() ? r.countryCode.trim().toUpperCase() : 'NG',
+      countryName: typeof r.countryName === 'string' && r.countryName.trim() ? r.countryName.trim() : 'Nigeria',
+      currencyCode: cc,
+      timezone: typeof r.timezone === 'string' && r.timezone.trim() ? r.timezone.trim() : 'Africa/Lagos',
+    };
+  }
+  const legacyCurrency = obj.currency_code;
+  if (typeof legacyCurrency === 'string' && allowedCurrencies.has(legacyCurrency as SupportedCurrencyCode)) {
+    return { ...fallback, currencyCode: legacyCurrency as SupportedCurrencyCode };
+  }
+  return fallback;
+}
+
 export type BillingPhase =
   | 'trial_active'
   | 'trial_expired'

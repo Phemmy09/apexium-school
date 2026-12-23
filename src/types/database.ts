@@ -63,6 +63,12 @@ export interface PortalOtherToggles {
   enable_exam_api_access: boolean;
   currency_code?: 'NGN' | 'GHS' | 'KES' | 'ZAR' | 'GBP' | 'USD';
   billing_plan?: { tierId: string; cycle: string };
+  region?: {
+    countryCode: string;
+    countryName: string;
+    currencyCode: 'NGN' | 'GHS' | 'KES' | 'ZAR' | 'GBP' | 'USD';
+    timezone: string;
+  };
   attendance_config?: {
     campus_lat: number | null;
     campus_lng: number | null;

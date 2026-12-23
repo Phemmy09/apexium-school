@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { headers } from 'next/headers';
 import {
   Globe,
   Award,
@@ -13,10 +14,12 @@ import {
   Users,
   MessageCircle,
   Mail,
+  MapPin,
 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { PricingCalculator } from '@/components/platform/PricingCalculator';
+import { detectVisitorRegionFromHeaders } from '@/lib/geo/detect-server';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { isLocalPreviewMode } from '@/lib/tenant/local-preview';
 
@@ -108,20 +111,30 @@ async function getActiveSchools(): Promise<
   }
 }
 
-export default async function PlatformRootPage() {
+export default async function PlatformRootPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ country?: string; region?: string }>;
+}) {
+  const sp = searchParams ? await searchParams : {};
+  const region = await detectVisitorRegionFromHeaders(
+    await headers(),
+    sp.country || sp.region
+  );
   const schools = await getActiveSchools();
+  const locationLabel = region.city ? `${region.city}, ${region.countryName}` : region.countryName;
 
   return (
     <div className="min-h-screen bg-[#0D1017] text-slate-100">
       <div className="mx-auto max-w-6xl px-4 py-12 sm:py-20 space-y-16">
         {/* Top Nav */}
         <nav className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-5">
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2.5">
             <Badge variant="gold" className="bg-amber-400/15 text-amber-300 border-amber-400/40">
               Apexium School OS
             </Badge>
             <span className="hidden sm:inline-flex items-center gap-1 text-xs text-emerald-400 font-medium">
-              <ShieldCheck className="h-3.5 w-3.5" /> Multi-School Isolated
+              <ShieldCheck className="h-3.5 w-3.5" /> {region.complianceLabel}
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-3 text-xs sm:text-sm font-semibold">
@@ -135,7 +148,7 @@ export default async function PlatformRootPage() {
               Super Admin
             </Link>
             <Link
-              href="/onboard"
+              href={`/onboard?country=${encodeURIComponent(region.countryCode)}`}
               className="rounded-lg bg-amber-400 px-4 py-2 text-slate-950 font-bold hover:bg-amber-300 transition"
             >
               Onboard Your School
@@ -145,17 +158,22 @@ export default async function PlatformRootPage() {
 
         {/* Hero */}
         <header className="space-y-6 max-w-3xl">
+          <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-300">
+            <MapPin className="h-3.5 w-3.5 shrink-0" />
+            Localized for {locationLabel} ({region.currencySymbol} {region.currency}) • {region.complianceLabel}
+          </div>
           <h1 className="font-serif text-4xl sm:text-5xl lg:text-6xl font-bold text-white leading-[1.08]">
             One Platform. Any School. Ready in 60 Seconds.
           </h1>
           <p className="text-slate-300 text-base sm:text-lg leading-relaxed">
-            Built for discerning schools across Nigeria — unify online admissions with instant email
-            confirmation, Paystack fees &amp; official receipts, verified report cards, CBT exams,
-            attendance, and full self-service management under one roof.
+            Built for discerning schools in {region.countryName} and worldwide — unify online
+            admissions with instant email confirmation, {region.paymentRailSummary}, verified report
+            cards ({region.examBoardsSummary}), CBT exams, smart attendance, and full self-service
+            management under one roof.
           </p>
           <div className="flex flex-wrap gap-3 pt-2">
             <Link
-              href="/onboard"
+              href={`/onboard?country=${encodeURIComponent(region.countryCode)}`}
               className="inline-flex items-center gap-2 rounded-xl bg-amber-400 px-6 py-3.5 text-sm font-bold text-slate-950 shadow-lg hover:bg-amber-300 transition"
             >
               Onboard Your School Now <ArrowRight className="h-4 w-4" />
@@ -228,7 +246,7 @@ export default async function PlatformRootPage() {
         </section>
 
         {/* Dynamic Pricing & 90-Day Free Trial Calculator */}
-        <PricingCalculator />
+        <PricingCalculator initialRegion={region} />
 
         {/* Featured Case Study */}
         <section className="rounded-2xl border border-amber-500/30 bg-gradient-to-r from-amber-500/10 via-slate-900/90 to-emerald-900/20 p-6 sm:p-8 flex flex-wrap items-center justify-between gap-6">

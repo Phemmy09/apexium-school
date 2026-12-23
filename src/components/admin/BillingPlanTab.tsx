@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import {
   extractSavedBillingPlan,
+  extractSavedRegionCurrency,
   getTierQuote,
   getTrialBillingState,
   ORDERED_TIER_IDS,
@@ -18,6 +19,10 @@ import {
   type BillingCycle,
   type PaidTierId,
 } from '@/lib/billing/pricing';
+import {
+  formatRegionalTierPrice,
+  getRegionProfileByCountry,
+} from '@/lib/geo/region';
 import { formatLagosDate, formatNaira } from '@/lib/format';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -63,6 +68,11 @@ export function BillingPlanTab({
   isOwner: boolean;
 }) {
   const saved = extractSavedBillingPlan(portalToggles);
+  const savedRegion = extractSavedRegionCurrency(portalToggles);
+  const regionProfile = {
+    ...getRegionProfileByCountry(savedRegion.countryCode, { timezone: savedRegion.timezone }),
+    currency: savedRegion.currencyCode,
+  };
   const recommended = recommendTierForUsage({
     studentCount,
     teacherCount,
@@ -191,8 +201,8 @@ export function BillingPlanTab({
             const tier = SUBSCRIPTION_TIERS[tierId];
             const isCustom = tier.monthlyNaira === null;
             const isSelected = !isCustom && selectedTier === tierId;
+            const isSavedPlan = !isCustom && saved.tierId === tierId;
             const isRecommended = tierId === recommended;
-            const price = cycle === 'annual' ? tier.annualNaira : tier.monthlyNaira;
 
             return (
               <div
@@ -211,20 +221,28 @@ export function BillingPlanTab({
                 <div className="space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-1">
                     <Badge variant={tier.popular ? 'gold' : 'neutral'}>{tier.name}</Badge>
-                    {isRecommended && <Badge variant="emerald">Recommended</Badge>}
+                    <div className="flex flex-wrap gap-1">
+                      {isSavedPlan && <Badge variant="gold">Selected Plan</Badge>}
+                      {isRecommended && <Badge variant="emerald">Recommended</Badge>}
+                    </div>
                   </div>
                   <div className="font-serif text-2xl font-bold text-slate-950">
                     {isCustom ? (
                       'Custom Quote'
                     ) : (
                       <>
-                        ₦{(price ?? 0).toLocaleString()}
+                        {formatRegionalTierPrice(regionProfile, tierId as PaidTierId, cycle)}
                         <span className="text-xs font-sans font-normal text-slate-500">
                           /{cycle === 'annual' ? 'yr' : 'mo'}
                         </span>
                       </>
                     )}
                   </div>
+                  {!isCustom && savedRegion.currencyCode !== 'NGN' && (
+                    <div className="text-[10px] text-slate-500">
+                      ≈ ₦{((cycle === 'annual' ? tier.annualNaira : tier.monthlyNaira) ?? 0).toLocaleString()} NGN settled via Paystack
+                    </div>
+                  )}
                   <ul className="space-y-1 text-[11px] text-slate-700">
                     {tier.highlights.slice(0, 5).map((h) => (
                       <li key={h}>• {h}</li>

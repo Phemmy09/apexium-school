@@ -1,16 +1,38 @@
 import Link from 'next/link';
+import { headers } from 'next/headers';
 import { ArrowLeft, ShieldCheck } from 'lucide-react';
 import { PublicOnboardForm } from '@/components/platform/PublicOnboardForm';
 import { getPublicEnv } from '@/lib/env';
+import { detectVisitorRegionFromHeaders } from '@/lib/geo/detect-server';
+import type { BillingCycle, PaidTierId } from '@/lib/billing/pricing';
 
 export const dynamic = 'force-dynamic';
 
-export default function OnboardSchoolPage() {
+function parseTier(raw?: string): { tier: PaidTierId; explicit: boolean } {
+  const clean = (raw || '').trim().toLowerCase();
+  if (clean === 'starter' || clean === 'growth' || clean === 'prestige') {
+    return { tier: clean, explicit: true };
+  }
+  return { tier: 'starter', explicit: false };
+}
+
+export default async function OnboardSchoolPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ tier?: string; cycle?: string; country?: string; region?: string }>;
+}) {
+  const sp = searchParams ? await searchParams : {};
   const pub = getPublicEnv();
   const domain = pub.NEXT_PUBLIC_PLATFORM_DOMAIN || 'school.apexium.com.ng';
+  const region = await detectVisitorRegionFromHeaders(
+    await headers(),
+    sp.country || sp.region
+  );
+  const { tier: initialTier, explicit: hasExplicitTier } = parseTier(sp.tier);
+  const initialCycle: BillingCycle = sp.cycle === 'annual' ? 'annual' : 'monthly';
 
   return (
-    <div className="min-h-screen bg-[#0D1017] text-slate-100 py-10 px-4 sm:py-16">
+    <div className="min-h-screen bg-[#0D1017] text-slate-100 py-8 px-4 sm:py-16">
       <div className="mx-auto max-w-3xl space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Link
@@ -20,11 +42,17 @@ export default function OnboardSchoolPage() {
             <ArrowLeft className="h-4 w-4" /> Back to Apexium Home
           </Link>
           <span className="inline-flex items-center gap-1.5 text-xs text-emerald-400">
-            <ShieldCheck className="h-4 w-4" /> Fully Isolated Multi-School Platform
+            <ShieldCheck className="h-4 w-4 shrink-0" /> {region.countryName} • {region.complianceLabel}
           </span>
         </div>
 
-        <PublicOnboardForm platformDomain={domain} />
+        <PublicOnboardForm
+          platformDomain={domain}
+          initialRegion={region}
+          initialTier={initialTier}
+          initialCycle={initialCycle}
+          hasExplicitTier={hasExplicitTier}
+        />
 
         <div className="text-center text-xs text-slate-400 space-y-1.5">
           <p>
@@ -41,7 +69,9 @@ export default function OnboardSchoolPage() {
           <p>
             Need help onboarding?{' '}
             <a
-              href="https://wa.me/14245460129?text=Hello%20Apexium%20School%20OS%2C%20I%20would%20like%20help%20onboarding%20my%20school."
+              href={`https://wa.me/14245460129?text=${encodeURIComponent(
+                `Hello Apexium School OS, I would like help onboarding my school from ${region.countryName} (${region.currency}).`
+              )}`}
               target="_blank"
               rel="noopener noreferrer"
               className="text-emerald-400 font-semibold hover:underline"

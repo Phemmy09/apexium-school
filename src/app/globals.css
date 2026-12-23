@@ -10,3 +10,16 @@ body {
   background-color: #faf7f0;
   color: #161b26;
 }
+
+:where(
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+  textarea,
+  select
+) {
+  color: #0f172a;
+}
+
+:where(input, textarea)::placeholder {
+  color: #94a3b8;
+  opacity: 1;
+}

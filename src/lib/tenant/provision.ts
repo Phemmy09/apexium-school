@@ -12,6 +12,17 @@ import {
   sendBrandedEmail,
 } from '@/lib/notifications/outbox';
 import { upsertCrmLead } from '@/lib/crm/leads';
+import {
+  SUBSCRIPTION_TIERS,
+  type BillingCycle,
+  type PaidTierId,
+} from '@/lib/billing/pricing';
+import {
+  formatRegionalTierPrice,
+  getRegionProfileByCountry,
+  isValidTimezone,
+} from '@/lib/geo/region';
+import type { CurrencyCode } from '@/lib/format';
 
 export type SchoolPreset = 'unified' | 'primary' | 'secondary';
 
@@ -26,6 +37,11 @@ export interface ProvisionSchoolInput {
   phone_primary: string;
   whatsapp_number?: string;
   preset: SchoolPreset;
+  tier_id?: PaidTierId;
+  billing_cycle?: BillingCycle;
+  country_code?: string;
+  currency_code?: CurrencyCode;
+  timezone?: string;
   owner_name?: string;
   owner_password?: string;
   actorUserId?: string;
@@ -41,6 +57,12 @@ export interface ProvisionSchoolResult {
   websiteUrl: string;
   portalUrl: string;
   adminUrl: string;
+  tierId: PaidTierId;
+  tierName: string;
+  billingCycle: BillingCycle;
+  aiCreditsGranted: number;
+  currencyCode: CurrencyCode;
+  postTrialPriceLabel: string;
 }
 
 export interface ProvisionSchoolError {
@@ -246,6 +268,22 @@ export async function provisionNewSchool(
     };
   }
 
+  const tierId: PaidTierId = input.tier_id ?? 'starter';
+  const billingCycle: BillingCycle = input.billing_cycle ?? 'monthly';
+  const tierSpec = SUBSCRIPTION_TIERS[tierId];
+  const aiCreditsGranted = tierSpec.aiCredits ?? 500;
+  const region = getRegionProfileByCountry(input.country_code, { timezone: input.timezone });
+  const currencyCode: CurrencyCode = input.currency_code ?? region.currency;
+  const safeTimezone = isValidTimezone(input.timezone)
+    ? input.timezone.trim()
+    : region.timezone || 'Africa/Lagos';
+  const postTrialPriceLabel = `${formatRegionalTierPrice(
+    { ...region, currency: currencyCode },
+    tierId,
+    billingCycle
+  )}/${billingCycle === 'annual' ? 'year' : 'month'}`;
+  const planSummaryLabel = `${tierSpec.name} (${billingCycle}) — ${postTrialPriceLabel} after 90-day free trial`;
+
   const cleanName = sanitizePlainText(input.name, 140);
   const trialEndsAt = new Date(Date.now() + 90 * 86_400_000).toISOString();
   const { data: school, error: schoolErr } = await admin
@@ -256,7 +294,7 @@ export async function provisionNewSchool(
       slug,
       status: input.source === 'public_self_onboard' ? 'trial' : 'active',
       trial_ends_at: trialEndsAt,
-      timezone: 'Africa/Lagos',
+      timezone: safeTimezone,
     })
     .select('id, slug, name')
     .single();
@@ -293,9 +331,19 @@ export async function provisionNewSchool(
     phone_primary: phone,
     whatsapp_number: whatsapp,
     school_code: schoolCode,
-    ai_token_balance: 1000,
+    ai_token_balance: aiCreditsGranted,
     campus_count: 1,
-    ai_credit_pack: 'standard',
+    ai_credit_pack: tierSpec.aiPackCompat,
+    privacy_notice: region.privacyNotice,
+    portal_toggles: {
+      billing_plan: { tierId, cycle: billingCycle },
+      region: {
+        countryCode: region.countryCode,
+        countryName: region.countryName,
+        currencyCode,
+        timezone: safeTimezone,
+      },
+    },
     bank_payment_instructions:
       'Pay school fees online with instant official receipts or record payments at the school bursary.',
   });
@@ -537,6 +585,9 @@ export async function provisionNewSchool(
         school_name: school.name,
         school_slug: school.slug,
         owner_name: ownerName,
+        plan_label: planSummaryLabel,
+        ai_credits: aiCreditsGranted,
+        country_name: region.countryName,
       },
       idempotencyKey: `school_onboarded:${schoolId}:owner`,
       sendNow: true,
@@ -554,6 +605,12 @@ export async function provisionNewSchool(
       phone_primary: phone,
       whatsapp_number: whatsapp,
       preset: input.preset,
+      plan_tier: tierSpec.name,
+      billing_cycle: billingCycle,
+      plan_label: planSummaryLabel,
+      country_name: region.countryName,
+      currency_code: currencyCode,
+      ai_credits: aiCreditsGranted,
       owner_name: ownerName,
       owner_email: ownerEmail || input.contact_email.toLowerCase(),
     };
@@ -595,7 +652,14 @@ export async function provisionNewSchool(
     fullName: ownerEmail ? ownerName : cleanName,
     phone,
     segment: 'school_owner',
-    tags: [input.source || 'self_onboard', `preset-${input.preset}`, String(school.slug)],
+    tags: [
+      input.source || 'self_onboard',
+      `preset-${input.preset}`,
+      `tier-${tierId}`,
+      `cycle-${billingCycle}`,
+      `country-${region.countryCode.toLowerCase()}`,
+      String(school.slug),
+    ],
     stage: 'converted',
     source: input.source || 'self_onboard',
     metadata: {
@@ -603,6 +667,11 @@ export async function provisionNewSchool(
       school_name: String(school.name),
       slug: String(school.slug),
       preset: input.preset,
+      tier_id: tierId,
+      billing_cycle: billingCycle,
+      country_code: region.countryCode,
+      currency_code: currencyCode,
+      ai_credits: aiCreditsGranted,
     },
   });
 
@@ -615,5 +684,11 @@ export async function provisionNewSchool(
     websiteUrl,
     portalUrl,
     adminUrl,
+    tierId,
+    tierName: tierSpec.name,
+    billingCycle,
+    aiCreditsGranted,
+    currencyCode,
+    postTrialPriceLabel,
   };
 }

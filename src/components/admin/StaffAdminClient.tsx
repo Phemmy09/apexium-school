@@ -46,7 +46,16 @@ import {
 import { CrmLeadsPanel, type CrmLeadView } from '@/components/admin/CrmLeadsPanel';
 import { BillingPlanTab, type SubscriptionHistoryRow } from '@/components/admin/BillingPlanTab';
 import { ExecutiveBriefAndChecklist } from '@/components/admin/ExecutiveBriefAndChecklist';
-import { getTrialBillingState } from '@/lib/billing/pricing';
+import {
+  extractSavedBillingPlan,
+  extractSavedRegionCurrency,
+  getTrialBillingState,
+  SUBSCRIPTION_TIERS,
+} from '@/lib/billing/pricing';
+import {
+  formatRegionalTierPrice,
+  getRegionProfileByCountry,
+} from '@/lib/geo/region';
 import { AiAssistantTab, ControlPanelTab } from '@/components/admin/AiAndControlPanelTab';
 import type { Notice, SchoolRole, SchoolSettings } from '@/types/database';
 import type {
@@ -196,6 +205,17 @@ export function StaffAdminClient({
   subscriptions?: SubscriptionHistoryRow[];
 }) {
   const billingState = getTrialBillingState(schoolBilling);
+  const savedPlan = extractSavedBillingPlan(settings.portal_toggles);
+  const savedRegion = extractSavedRegionCurrency(settings.portal_toggles);
+  const savedRegionProfile = getRegionProfileByCountry(savedRegion.countryCode, {
+    timezone: savedRegion.timezone,
+  });
+  const savedTierSpec = SUBSCRIPTION_TIERS[savedPlan.tierId];
+  const savedPlanPriceLabel = `${formatRegionalTierPrice(
+    { ...savedRegionProfile, currency: savedRegion.currencyCode },
+    savedPlan.tierId,
+    savedPlan.cycle
+  )}/${savedPlan.cycle === 'annual' ? 'year' : 'month'}`;
   const effectiveLocked = billingState.isLocked && !schoolBilling.isSuperAdmin;
   const defaultTab: 'portal' | 'results' | 'cbt' | 'attendance' | 'bursary' | 'ai' | 'website' | 'control' | 'billing' =
     effectiveLocked ? 'billing' : role === 'bursar' ? 'bursary' : 'portal';
@@ -297,8 +317,11 @@ export function StaffAdminClient({
       {billingState.phase === 'trial_active' && (
         <div className="rounded-xl border border-amber-400 bg-amber-50 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-950">
           <span>
-            <strong>90-Day Free Trial Active:</strong> {billingState.daysLeft} day(s) remaining with
-            full feature access. Plans start from <strong>₦5,000/month</strong> afterwards.
+            <strong>
+              90-Day Free Trial Active on {savedTierSpec.name} Plan ({savedPlan.cycle}):
+            </strong>{' '}
+            {billingState.daysLeft} day(s) remaining with full feature access (then{' '}
+            <strong>{savedPlanPriceLabel}</strong>).
           </span>
           <button
             type="button"
