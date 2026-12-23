@@ -64,7 +64,11 @@ export async function POST(req: NextRequest) {
       options: { redirectTo },
     });
 
-    const actionLink = data?.properties?.action_link;
+    const hashedToken = data?.properties?.hashed_token;
+    const actionLink = hashedToken
+      ? `${siteUrl}/auth/reset-password?token_hash=${encodeURIComponent(hashedToken)}&type=recovery`
+      : data?.properties?.action_link;
+
     if (!error && actionLink) {
       await sendBrandedEmail({
         to: email,

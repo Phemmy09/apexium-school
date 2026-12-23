@@ -471,7 +471,10 @@ export async function provisionNewSchool(
       if (!linkErr && inviteLink?.user) {
         ownerUserId = inviteLink.user.id;
         ownerStatus = 'invited';
-        const actionUrl = inviteLink.properties?.action_link;
+        const hashedToken = inviteLink.properties?.hashed_token;
+        const actionUrl = hashedToken
+          ? `${siteUrl}/auth/reset-password?token_hash=${encodeURIComponent(hashedToken)}&type=invite`
+          : inviteLink.properties?.action_link;
         if (actionUrl) {
           await sendBrandedEmail({
             to: ownerEmail,
