@@ -45,7 +45,7 @@ import {
 } from '@/components/admin/BroadsheetAndTraitsPanel';
 import { CrmLeadsPanel, type CrmLeadView } from '@/components/admin/CrmLeadsPanel';
 import { BillingPlanTab, type SubscriptionHistoryRow } from '@/components/admin/BillingPlanTab';
-import { getTrialBillingState, type AiCreditPackId } from '@/lib/billing/pricing';
+import { getTrialBillingState } from '@/lib/billing/pricing';
 import { AiAssistantTab, ControlPanelTab } from '@/components/admin/AiAndControlPanelTab';
 import type { Notice, SchoolRole, SchoolSettings } from '@/types/database';
 import type {
@@ -803,7 +803,7 @@ export function StaffAdminClient({
           studentCount={students.length}
           teacherCount={staffProfiles.length}
           initialCampusCount={Number(settings.campus_count ?? 1)}
-          initialAiPack={(settings.ai_credit_pack ?? 'standard') as AiCreditPackId}
+          portalToggles={settings.portal_toggles}
           aiTokenBalance={Number(settings.ai_token_balance ?? 1000)}
           subscriptions={subscriptions}
           isOwner={role === 'owner' || Boolean(schoolBilling.isSuperAdmin)}

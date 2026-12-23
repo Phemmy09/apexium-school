@@ -1,12 +1,22 @@
 'use client';
 
 import { useState } from 'react';
-import { CreditCard, ShieldAlert, CheckCircle2, Sparkles } from 'lucide-react';
 import {
-  AI_PACKS,
-  calculateMonthlySubscription,
+  CreditCard,
+  ShieldAlert,
+  CheckCircle2,
+  Sparkles,
+  MessageCircle,
+} from 'lucide-react';
+import {
+  extractSavedBillingPlan,
+  getTierQuote,
   getTrialBillingState,
-  type AiCreditPackId,
+  ORDERED_TIER_IDS,
+  recommendTierForUsage,
+  SUBSCRIPTION_TIERS,
+  type BillingCycle,
+  type PaidTierId,
 } from '@/lib/billing/pricing';
 import { formatLagosDate, formatNaira } from '@/lib/format';
 import { Card } from '@/components/ui/card';
@@ -35,7 +45,7 @@ export function BillingPlanTab({
   studentCount,
   teacherCount,
   initialCampusCount,
-  initialAiPack,
+  portalToggles,
   aiTokenBalance,
   subscriptions,
   isOwner,
@@ -47,13 +57,23 @@ export function BillingPlanTab({
   studentCount: number;
   teacherCount: number;
   initialCampusCount: number;
-  initialAiPack: AiCreditPackId;
+  portalToggles?: unknown;
   aiTokenBalance: number;
   subscriptions: SubscriptionHistoryRow[];
   isOwner: boolean;
 }) {
-  const [campusCount, setCampusCount] = useState(Math.max(1, initialCampusCount || 1));
-  const [aiPack, setAiPack] = useState<AiCreditPackId>(initialAiPack || 'standard');
+  const saved = extractSavedBillingPlan(portalToggles);
+  const recommended = recommendTierForUsage({
+    studentCount,
+    teacherCount,
+    campusCount: Math.max(1, initialCampusCount || 1),
+  });
+  const rank: Record<PaidTierId, number> = { starter: 1, growth: 2, prestige: 3 };
+  const initialSelected: PaidTierId =
+    rank[saved.tierId] >= rank[recommended] ? saved.tierId : recommended;
+
+  const [selectedTier, setSelectedTier] = useState<PaidTierId>(initialSelected);
+  const [cycle, setCycle] = useState<BillingCycle>(saved.cycle);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -63,21 +83,16 @@ export function BillingPlanTab({
     renews_on: renewsOn,
   });
 
-  const quote = calculateMonthlySubscription({
-    studentCount,
-    teacherCount,
-    campusCount,
-    aiCreditPack: aiPack,
-  });
+  const activeQuote = getTierQuote(selectedTier, cycle);
 
-  async function handleSubscribe() {
+  async function handleSubscribe(tierId: PaidTierId) {
     setLoading(true);
     setErrorMsg('');
     try {
       const res = await fetch('/api/billing/subscribe', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ campus_count: campusCount, ai_credit_pack: aiPack }),
+        body: JSON.stringify({ tier_id: tierId, billing_cycle: cycle }),
       });
       const json = (await res.json()) as {
         ok: boolean;
@@ -113,7 +128,7 @@ export function BillingPlanTab({
               <CheckCircle2 className="h-5 w-5 text-emerald-700" />
             )}
             <h2 className="font-serif text-2xl font-bold text-slate-950">
-              {schoolName} — Billing &amp; Subscription Plan
+              {schoolName} — Subscription &amp; Plan
             </h2>
           </div>
           <Badge variant={billing.isLocked ? 'urgent' : billing.phase === 'trial_active' ? 'gold' : 'emerald'}>
@@ -122,90 +137,149 @@ export function BillingPlanTab({
               : billing.phase === 'trial_expired'
                 ? '90-Day Trial Ended — Subscribe to Resume'
                 : billing.phase === 'renewal_due'
-                  ? 'Monthly Renewal Past Due'
-                  : 'Active Subscription'}
+                  ? 'Renewal Past Due'
+                  : `Active: ${SUBSCRIPTION_TIERS[saved.tierId].name} (${saved.cycle})`}
           </Badge>
         </div>
+
         <p className="text-sm text-slate-700">
-          {billing.phase === 'trial_active'
-            ? `Enjoy full access to every feature free until ${trialEndsAt ? formatLagosDate(trialEndsAt, false) : 'the end of your 90-day trial'}. Subscribe anytime below to enable automatic monthly renewal via Paystack.`
-            : billing.isLocked
-              ? 'Your free trial or renewal window has ended. Complete your monthly subscription payment below via Paystack to immediately restore full Staff Dashboard access.'
-              : `Your school is active${renewsOn ? ` — next automatic renewal: ${formatLagosDate(renewsOn, false)}` : ''}.`}
+          Current usage: <strong>{studentCount} students</strong> •{' '}
+          <strong>{teacherCount} active staff</strong> •{' '}
+          <strong>{Math.max(1, initialCampusCount || 1)} campus(es)</strong> •{' '}
+          <span className="inline-flex items-center gap-1 font-semibold">
+            <Sparkles className="h-3.5 w-3.5 text-amber-700" />
+            {aiTokenBalance.toLocaleString()} AI credits remaining
+          </span>
         </p>
-        <div className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
-          <Sparkles className="h-3.5 w-3.5 text-amber-700" /> Current AI Credit Balance:{' '}
-          <span className="font-mono">{aiTokenBalance.toLocaleString()} credits</span>
-        </div>
+
+        {billing.phase === 'trial_active' && trialEndsAt && (
+          <p className="text-xs text-slate-600">
+            All features are unlocked free until{' '}
+            <strong>{formatLagosDate(trialEndsAt, false)}</strong>. Automated reminders go out at
+            30, 15, 10, 7, 3, 2, and 1 day(s) remaining.
+          </p>
+        )}
       </Card>
 
       <Card className="space-y-5">
-        <h3 className="font-bold text-lg">Your Dynamic Monthly Plan (Minimum ₦5,000/mo)</h3>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 text-sm">
-          <div className="rounded-xl bg-slate-50 border border-slate-200 p-3">
-            <span className="text-[11px] text-slate-500 block">Active Students</span>
-            <strong className="text-xl">{studentCount}</strong>
-            <span className="block text-[11px] text-slate-500">100 included • +₦25/extra</span>
-          </div>
-          <div className="rounded-xl bg-slate-50 border border-slate-200 p-3">
-            <span className="text-[11px] text-slate-500 block">Active Teachers / Staff</span>
-            <strong className="text-xl">{teacherCount}</strong>
-            <span className="block text-[11px] text-slate-500">10 included • +₦200/extra</span>
-          </div>
-          <div className="rounded-xl bg-slate-50 border border-slate-200 p-3">
-            <label className="text-[11px] text-slate-500 block mb-1">Campus Locations</label>
-            <input
-              type="number"
-              min={1}
-              max={50}
-              value={campusCount}
-              onChange={(e) => setCampusCount(Math.max(1, Number(e.target.value)))}
-              className="w-full rounded border border-slate-300 bg-white px-2 py-1 font-bold"
-            />
-            <span className="block text-[10px] text-slate-500 mt-0.5">1 included • +₦3,000/extra</span>
-          </div>
-          <div className="rounded-xl bg-slate-50 border border-slate-200 p-3">
-            <label className="text-[11px] text-slate-500 block mb-1">Agentic AI Pack</label>
-            <select
-              value={aiPack}
-              onChange={(e) => setAiPack(e.target.value as AiCreditPackId)}
-              className="w-full rounded border border-slate-300 bg-white px-2 py-1 text-xs font-bold"
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h3 className="font-bold text-lg">Choose Your Plan Tier</h3>
+          <div className="inline-flex rounded-xl border border-slate-300 bg-slate-100 p-1 text-xs font-bold">
+            <button
+              type="button"
+              onClick={() => setCycle('monthly')}
+              className={`rounded-lg px-3.5 py-1.5 cursor-pointer ${
+                cycle === 'monthly' ? 'bg-slate-950 text-amber-300' : 'text-slate-600'
+              }`}
             >
-              {(Object.keys(AI_PACKS) as AiCreditPackId[]).map((id) => (
-                <option key={id} value={id}>
-                  {id.toUpperCase()} ({AI_PACKS[id].credits.toLocaleString()} cr —{' '}
-                  {AI_PACKS[id].monthlyNaira === 0 ? 'Free' : `+₦${AI_PACKS[id].monthlyNaira.toLocaleString()}`})
-                </option>
-              ))}
-            </select>
+              Monthly
+            </button>
+            <button
+              type="button"
+              onClick={() => setCycle('annual')}
+              className={`rounded-lg px-3.5 py-1.5 cursor-pointer ${
+                cycle === 'annual' ? 'bg-slate-950 text-amber-300' : 'text-slate-600'
+              }`}
+            >
+              Annual (2 Months Free)
+            </button>
           </div>
         </div>
 
-        <div className="rounded-xl bg-slate-950 text-white p-5 flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <span className="text-xs text-amber-300 uppercase tracking-wider font-bold">
-              Estimated Monthly Subscription
-            </span>
-            <div className="font-serif text-3xl font-bold mt-1">
-              ₦{quote.totalNaira.toLocaleString()}{' '}
-              <span className="text-sm font-sans font-normal text-slate-300">/ month</span>
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+          {ORDERED_TIER_IDS.map((tierId) => {
+            const tier = SUBSCRIPTION_TIERS[tierId];
+            const isCustom = tier.monthlyNaira === null;
+            const isSelected = !isCustom && selectedTier === tierId;
+            const isRecommended = tierId === recommended;
+            const price = cycle === 'annual' ? tier.annualNaira : tier.monthlyNaira;
+
+            return (
+              <div
+                key={tier.id}
+                onClick={() => {
+                  if (!isCustom) setSelectedTier(tier.id as PaidTierId);
+                }}
+                className={`rounded-2xl border p-4 flex flex-col justify-between space-y-4 transition ${
+                  isCustom ? '' : 'cursor-pointer'
+                } ${
+                  isSelected
+                    ? 'border-amber-500 bg-amber-50/70 ring-2 ring-amber-400/50'
+                    : 'border-slate-200 bg-white hover:border-amber-300'
+                }`}
+              >
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-1">
+                    <Badge variant={tier.popular ? 'gold' : 'neutral'}>{tier.name}</Badge>
+                    {isRecommended && <Badge variant="emerald">Recommended</Badge>}
+                  </div>
+                  <div className="font-serif text-2xl font-bold text-slate-950">
+                    {isCustom ? (
+                      'Custom Quote'
+                    ) : (
+                      <>
+                        ₦{(price ?? 0).toLocaleString()}
+                        <span className="text-xs font-sans font-normal text-slate-500">
+                          /{cycle === 'annual' ? 'yr' : 'mo'}
+                        </span>
+                      </>
+                    )}
+                  </div>
+                  <ul className="space-y-1 text-[11px] text-slate-700">
+                    {tier.highlights.slice(0, 5).map((h) => (
+                      <li key={h}>• {h}</li>
+                    ))}
+                  </ul>
+                </div>
+
+                {isCustom ? (
+                  <a
+                    href={`https://wa.me/14245460129?text=${encodeURIComponent(`Hello Apexium, I would like a Custom Build quote for ${schoolName}.`)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-600"
+                  >
+                    <MessageCircle className="h-3.5 w-3.5" /> Request Custom Build
+                  </a>
+                ) : (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={isSelected ? 'dark' : 'outline'}
+                    disabled={loading || !isOwner}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSelectedTier(tier.id as PaidTierId);
+                      void handleSubscribe(tier.id as PaidTierId);
+                    }}
+                    className="w-full"
+                  >
+                    <CreditCard className="h-3.5 w-3.5 mr-1" />
+                    {isOwner ? `Pay ${tier.name}` : 'Owner Only'}
+                  </Button>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        {isOwner && (
+          <div className="rounded-xl bg-slate-950 text-white p-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="text-xs sm:text-sm">
+              Selected: <strong className="text-amber-300">{activeQuote.tier.name}</strong> ({cycle}) —{' '}
+              <strong>₦{activeQuote.amountNaira.toLocaleString()}</strong> •{' '}
+              {activeQuote.aiCredits.toLocaleString()} AI credits granted immediately
             </div>
-            <p className="text-[11px] text-slate-400 mt-0.5">
-              Base ₦5,000 + ₦{quote.extraStudentsNaira.toLocaleString()} students + ₦
-              {quote.extraTeachersNaira.toLocaleString()} staff + ₦
-              {quote.extraCampusesNaira.toLocaleString()} campuses + ₦
-              {quote.aiPackNaira.toLocaleString()} AI pack
-            </p>
-          </div>
-          {isOwner ? (
-            <Button type="button" disabled={loading} onClick={() => void handleSubscribe()}>
-              <CreditCard className="h-4 w-4 mr-1.5" />
+            <Button
+              type="button"
+              disabled={loading}
+              onClick={() => void handleSubscribe(selectedTier)}
+            >
               {loading ? 'Redirecting to Paystack...' : 'Pay & Enable Auto-Renewal'}
             </Button>
-          ) : (
-            <Badge variant="neutral">Only School Owner can subscribe</Badge>
-          )}
-        </div>
+          </div>
+        )}
+
         {errorMsg && (
           <div className="rounded-lg bg-red-50 border border-red-200 p-3 text-xs text-red-700">
             {errorMsg}

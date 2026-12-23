@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { NextResponse, type NextRequest } from 'next/server';
 import { getServerEnv } from '@/lib/env';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
-import { calculateMonthlySubscription, type AiCreditPackId } from '@/lib/billing/pricing';
+import { getTierQuote, resolveEffectiveTier } from '@/lib/billing/pricing';
 import {
   enqueueNotification,
   getPlatformInfoEmail,
@@ -43,12 +43,11 @@ export async function GET(req: NextRequest) {
   let tourReminders = 0;
   let feeReminders = 0;
 
-  // Helper to compute a school's current dynamic monthly price
-  async function getSchoolQuote(schoolId: string) {
+  async function getSchoolTierQuote(schoolId: string) {
     const [{ data: settings }, studentsRes, teachersRes] = await Promise.all([
       admin
         .from('school_settings')
-        .select('leadership_email, contact_email, campus_count, ai_credit_pack')
+        .select('leadership_email, contact_email, campus_count, portal_toggles')
         .eq('school_id', schoolId)
         .maybeSingle(),
       admin
@@ -64,15 +63,19 @@ export async function GET(req: NextRequest) {
         .is('deleted_at', null),
     ]);
 
+    const studentCount = studentsRes.count ?? 0;
+    const teacherCount = teachersRes.count ?? 0;
+    const campusCount = Number(settings?.campus_count ?? 1);
     const email = String(settings?.leadership_email || settings?.contact_email || '').toLowerCase();
-    const quote = calculateMonthlySubscription({
-      studentCount: studentsRes.count ?? 0,
-      teacherCount: teachersRes.count ?? 0,
-      campusCount: Number(settings?.campus_count ?? 1),
-      aiCreditPack: (settings?.ai_credit_pack ?? 'standard') as AiCreditPackId,
-    });
 
-    return { email, quote };
+    const { tierId, cycle } = resolveEffectiveTier({
+      portalToggles: settings?.portal_toggles,
+      studentCount,
+      teacherCount,
+      campusCount,
+    });
+    const quote = getTierQuote(tierId, cycle);
+    return { email, studentCount, teacherCount, campusCount, quote };
   }
 
   // JOB 1: 90-Day Trial Countdown Reminders (30, 15, 10, 7, 3, 2, 1 days left) & Expiry Notice
@@ -85,7 +88,7 @@ export async function GET(req: NextRequest) {
 
   for (const sch of trialSchools ?? []) {
     const daysLeft = Math.ceil((Date.parse(String(sch.trial_ends_at)) - nowMs) / dayMs);
-    const { email, quote } = await getSchoolQuote(String(sch.id));
+    const { email, quote } = await getSchoolTierQuote(String(sch.id));
 
     if (TRIAL_REMINDER_MILESTONES.has(daysLeft) && email) {
       await enqueueNotification({
@@ -96,7 +99,7 @@ export async function GET(req: NextRequest) {
         payload: {
           school_name: String(sch.name),
           days_left: daysLeft,
-          amount_formatted: formatNaira(quote.totalKobo),
+          amount_formatted: `${formatNaira(quote.amountKobo)} (${quote.tier.name} - ${quote.cycle})`,
         },
         idempotencyKey: `trial_reminder:${sch.id}:d${daysLeft}`,
         sendNow: true,
@@ -111,7 +114,7 @@ export async function GET(req: NextRequest) {
           template: 'trial_expired_notice',
           payload: {
             school_name: String(sch.name),
-            amount_formatted: formatNaira(quote.totalKobo),
+            amount_formatted: `${formatNaira(quote.amountKobo)} (${quote.tier.name})`,
           },
           idempotencyKey: `trial_expired:${sch.id}:${todayIso}`,
           sendNow: true,
@@ -126,7 +129,7 @@ export async function GET(req: NextRequest) {
         template: 'trial_expired_notice',
         payload: {
           school_name: String(sch.name),
-          amount_formatted: formatNaira(quote.totalKobo),
+          amount_formatted: `${formatNaira(quote.amountKobo)} (${quote.tier.name})`,
         },
         idempotencyKey: `trial_expired_alert:${sch.id}`,
         sendNow: true,
@@ -148,7 +151,7 @@ export async function GET(req: NextRequest) {
     const renewDateIso = String(sch.renews_on).slice(0, 10);
 
     if (RENEWAL_REMINDER_MILESTONES.has(daysUntilRenewal)) {
-      const { email, quote } = await getSchoolQuote(String(sch.id));
+      const { email, quote } = await getSchoolTierQuote(String(sch.id));
       if (email) {
         await enqueueNotification({
           schoolId: String(sch.id),
@@ -159,7 +162,7 @@ export async function GET(req: NextRequest) {
             school_name: String(sch.name),
             days_left: daysUntilRenewal,
             renewal_date: renewDateIso,
-            amount_formatted: formatNaira(quote.totalKobo),
+            amount_formatted: `${formatNaira(quote.amountKobo)} (${quote.tier.name} - ${quote.cycle})`,
           },
           idempotencyKey: `renewal_upcoming:${sch.id}:${renewDateIso}:d${daysUntilRenewal}`,
           sendNow: true,
@@ -167,7 +170,6 @@ export async function GET(req: NextRequest) {
         renewalReminders += 1;
       }
     } else if (renewMs <= nowMs && env.PAYSTACK_SECRET_KEY) {
-      // Prevent duplicate auto-charge attempts on the same day
       const { data: existingToday } = await admin
         .from('platform_subscriptions')
         .select('id')
@@ -191,18 +193,20 @@ export async function GET(req: NextRequest) {
 
       if (!lastPaid?.paystack_authorization_code) continue;
 
-      const { email, quote } = await getSchoolQuote(String(sch.id));
+      const { email, studentCount, teacherCount, campusCount, quote } = await getSchoolTierQuote(
+        String(sch.id)
+      );
       if (!email) continue;
 
-      const reference = `APXAUTO-${Date.now()}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+      const reference = `APXAUTO-${quote.tierId.toUpperCase()}-${Date.now()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
       await admin.from('platform_subscriptions').insert({
         school_id: sch.id,
         reference,
-        amount_kobo: quote.totalKobo,
-        student_count: quote.studentCount,
-        teacher_count: quote.teacherCount,
-        campus_count: quote.campusCount,
-        ai_credit_pack: quote.aiCreditPack,
+        amount_kobo: quote.amountKobo,
+        student_count: studentCount,
+        teacher_count: teacherCount,
+        campus_count: campusCount,
+        ai_credit_pack: quote.tier.aiPackCompat,
         status: 'pending',
       });
 
@@ -215,13 +219,16 @@ export async function GET(req: NextRequest) {
         body: JSON.stringify({
           authorization_code: lastPaid.paystack_authorization_code,
           email,
-          amount: quote.totalKobo,
+          amount: quote.amountKobo,
           reference,
           metadata: {
             billing_type: 'platform_subscription',
             school_id: sch.id,
-            ai_credit_pack: quote.aiCreditPack,
-            ai_credits_grant: quote.aiCreditsIncluded,
+            tier_id: quote.tierId,
+            billing_cycle: quote.cycle,
+            duration_days: quote.durationDays,
+            ai_credit_pack: quote.tier.aiPackCompat,
+            ai_credits_grant: quote.aiCredits,
           },
         }),
       });

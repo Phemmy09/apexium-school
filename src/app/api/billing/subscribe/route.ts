@@ -5,11 +5,17 @@ import { getStaffContext } from '@/lib/auth/session';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { getServerEnv } from '@/lib/env';
 import { getPlatformSiteUrl } from '@/lib/notifications/outbox';
-import { calculateMonthlySubscription, type AiCreditPackId } from '@/lib/billing/pricing';
+import {
+  getTierQuote,
+  recommendTierForUsage,
+  SUBSCRIPTION_TIERS,
+  type BillingCycle,
+  type PaidTierId,
+} from '@/lib/billing/pricing';
 
 const subscribeSchema = z.object({
-  campus_count: z.number().int().min(1).max(50).optional(),
-  ai_credit_pack: z.enum(['standard', 'growth', 'enterprise']).optional(),
+  tier_id: z.enum(['starter', 'growth', 'prestige']).default('starter'),
+  billing_cycle: z.enum(['monthly', 'annual']).default('monthly'),
 });
 
 export async function POST(req: NextRequest) {
@@ -30,7 +36,7 @@ export async function POST(req: NextRequest) {
   const parsed = subscribeSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { ok: false, error: { code: 'VALIDATION', message: 'Invalid billing preferences.' } },
+      { ok: false, error: { code: 'VALIDATION', message: 'Choose a valid subscription tier and billing cycle.' } },
       { status: 400 }
     );
   }
@@ -48,7 +54,7 @@ export async function POST(req: NextRequest) {
     admin.from('schools').select('id, name, slug').eq('id', staff.schoolId).single(),
     admin
       .from('school_settings')
-      .select('contact_email, leadership_email, campus_count, ai_credit_pack')
+      .select('contact_email, leadership_email, campus_count, portal_toggles')
       .eq('school_id', staff.schoolId)
       .single(),
     admin
@@ -71,32 +77,54 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const campusCount = parsed.data.campus_count ?? Number(settingsRes.data.campus_count ?? 1);
-  const aiCreditPack = (parsed.data.ai_credit_pack ??
-    settingsRes.data.ai_credit_pack ??
-    'standard') as AiCreditPackId;
+  const studentCount = studentsCountRes.count ?? 0;
+  const teacherCount = teachersCountRes.count ?? 0;
+  const campusCount = Number(settingsRes.data.campus_count ?? 1);
+  const tierId: PaidTierId = parsed.data.tier_id;
+  const cycle: BillingCycle = parsed.data.billing_cycle;
+  const chosenTier = SUBSCRIPTION_TIERS[tierId];
+  const recommended = recommendTierForUsage({ studentCount, teacherCount, campusCount });
+
+  if (
+    (chosenTier.maxStudents !== null && studentCount > chosenTier.maxStudents) ||
+    (chosenTier.maxTeachers !== null && teacherCount > chosenTier.maxTeachers) ||
+    (chosenTier.maxCampuses !== null && campusCount > chosenTier.maxCampuses)
+  ) {
+    const recSpec = SUBSCRIPTION_TIERS[recommended];
+    return NextResponse.json(
+      {
+        ok: false,
+        error: {
+          code: 'TIER_LIMIT_EXCEEDED',
+          message: `Your school currently has ${studentCount} students, ${teacherCount} staff, and ${campusCount} campus(es), which exceeds the ${chosenTier.name} plan limits. Please select ${recSpec.name} or Custom Build.`,
+        },
+      },
+      { status: 400 }
+    );
+  }
+
+  const quote = getTierQuote(tierId, cycle);
+  const existingToggles = (settingsRes.data.portal_toggles ?? {}) as Record<string, unknown>;
 
   await admin
     .from('school_settings')
-    .update({ campus_count: campusCount, ai_credit_pack: aiCreditPack })
+    .update({
+      ai_credit_pack: chosenTier.aiPackCompat,
+      portal_toggles: {
+        ...existingToggles,
+        billing_plan: { tierId, cycle },
+      },
+    })
     .eq('school_id', staff.schoolId);
-
-  const quote = calculateMonthlySubscription({
-    studentCount: studentsCountRes.count ?? 0,
-    teacherCount: teachersCountRes.count ?? 0,
-    campusCount,
-    aiCreditPack,
-  });
 
   const payerEmail = String(
     settingsRes.data.leadership_email || settingsRes.data.contact_email || 'owner@school.ng'
   ).toLowerCase();
 
-  const reference = `APXSUB-${Date.now()}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+  const reference = `APXSUB-${tierId.toUpperCase()}-${Date.now()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
   const siteUrl = getPlatformSiteUrl();
 
-  // NOTE: Intentionally NO subaccount code here — 100% of SaaS subscription revenue
-  // settles directly into the Apexium platform owner's Paystack account.
+  // No school subaccount — 100% settles directly to the Apexium platform owner's Paystack account.
   const payRes = await fetch('https://api.paystack.co/transaction/initialize', {
     method: 'POST',
     headers: {
@@ -105,7 +133,7 @@ export async function POST(req: NextRequest) {
     },
     body: JSON.stringify({
       email: payerEmail,
-      amount: quote.totalKobo,
+      amount: quote.amountKobo,
       reference,
       currency: 'NGN',
       callback_url: `${siteUrl}/admin?billing=success&ref=${encodeURIComponent(reference)}`,
@@ -113,9 +141,11 @@ export async function POST(req: NextRequest) {
         billing_type: 'platform_subscription',
         school_id: staff.schoolId,
         school_name: schoolRes.data.name,
-        campus_count: quote.campusCount,
-        ai_credit_pack: quote.aiCreditPack,
-        ai_credits_grant: quote.aiCreditsIncluded,
+        tier_id: tierId,
+        billing_cycle: cycle,
+        duration_days: quote.durationDays,
+        ai_credit_pack: chosenTier.aiPackCompat,
+        ai_credits_grant: quote.aiCredits,
       },
     }),
   });
@@ -136,11 +166,11 @@ export async function POST(req: NextRequest) {
   await admin.from('platform_subscriptions').insert({
     school_id: staff.schoolId,
     reference,
-    amount_kobo: quote.totalKobo,
-    student_count: quote.studentCount,
-    teacher_count: quote.teacherCount,
-    campus_count: quote.campusCount,
-    ai_credit_pack: quote.aiCreditPack,
+    amount_kobo: quote.amountKobo,
+    student_count: studentCount,
+    teacher_count: teacherCount,
+    campus_count: campusCount,
+    ai_credit_pack: chosenTier.aiPackCompat,
     status: 'pending',
   });
 
@@ -149,7 +179,13 @@ export async function POST(req: NextRequest) {
     data: {
       authorization_url: payJson.data.authorization_url,
       reference,
-      quote,
+      quote: {
+        tierId: quote.tierId,
+        cycle: quote.cycle,
+        amountNaira: quote.amountNaira,
+        amountKobo: quote.amountKobo,
+        aiCredits: quote.aiCredits,
+      },
     },
   });
 }

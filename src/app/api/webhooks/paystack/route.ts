@@ -24,6 +24,9 @@ interface PaystackWebhookPayload {
     metadata?: {
       school_id?: string;
       billing_type?: string;
+      tier_id?: string;
+      billing_cycle?: string;
+      duration_days?: number;
       ai_credit_pack?: string;
       ai_credits_grant?: number;
     };
@@ -86,7 +89,8 @@ export async function POST(req: NextRequest) {
 
   if (subRow && eventType === 'charge.success' && subRow.status !== 'paid') {
     const now = new Date();
-    const periodEnd = new Date(now.getTime() + 30 * 86_400_000);
+    const durationDays = Number(payload.data?.metadata?.duration_days ?? 30);
+    const periodEnd = new Date(now.getTime() + durationDays * 86_400_000);
     const authCode =
       payload.data?.authorization?.reusable && payload.data?.authorization?.authorization_code
         ? String(payload.data.authorization.authorization_code)
