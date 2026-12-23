@@ -178,13 +178,14 @@ export function PublicOnboardForm({ platformDomain }: { platformDomain: string }
   return (
     <Card className="p-6 sm:p-8 space-y-6">
       <div className="space-y-1">
-        <Badge variant="gold">60-Second Self-Onboarding</Badge>
+        <Badge variant="gold">90 Days (3 Months) Free • Full Feature Access</Badge>
         <h2 className="font-serif text-2xl sm:text-3xl font-bold text-slate-950">
           Launch Your School Website &amp; Digital Portal
         </h2>
         <p className="text-sm text-slate-600">
-          Every school gets an isolated database workspace, online admissions, fee payments &amp;
-          receipts, result checker, CBT exams, e-Learning, attendance, and full owner control.
+          Explore every single tool free for <strong>90 days</strong> (no card required). After your
+          3-month trial, plans start at <strong>₦5,000/month</strong> and scale fairly with your
+          students, teachers, campus locations, and Agentic AI credits.
         </p>
       </div>
 

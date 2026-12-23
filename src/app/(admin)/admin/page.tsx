@@ -101,6 +101,8 @@ export default async function StaffAdminPage({
     allScoresRes,
     toursRes,
     crmLeadsRes,
+    schoolMetaRes,
+    subsRes,
   ] = await Promise.all([
     client
       .from('school_settings')
@@ -245,6 +247,17 @@ export default async function StaffAdminPage({
       .eq('school_id', schoolId)
       .order('last_activity_at', { ascending: false })
       .limit(200),
+    client
+      .from('schools')
+      .select('status, trial_ends_at, renews_on')
+      .eq('id', schoolId)
+      .maybeSingle(),
+    client
+      .from('platform_subscriptions')
+      .select('id, reference, amount_kobo, student_count, teacher_count, campus_count, ai_credit_pack, status, paid_at, billing_period_end, created_at')
+      .eq('school_id', schoolId)
+      .order('created_at', { ascending: false })
+      .limit(30),
   ]);
 
   return (
@@ -304,6 +317,13 @@ export default async function StaffAdminPage({
           allScores={(allScoresRes.data ?? []) as Array<{ student_id: string; subject_id: string; ca1_score: number; ca2_score: number; exam_score: number; total_score: number | null }>}
           campusTours={(toursRes.data ?? []) as Array<{ id: string; parent_name: string; parent_email: string; parent_phone: string; preferred_date: string; preferred_time: string; section_interest: string; notes: string; status: string }>}
           crmLeads={(crmLeadsRes.data ?? []) as Array<{ id: string; email: string; full_name: string; phone: string; segment: string; tags: string[]; stage: string; source: string; last_activity_at: string }>}
+          schoolBilling={{
+            status: String((schoolMetaRes.data as { status?: string } | null)?.status ?? 'active'),
+            trial_ends_at: (schoolMetaRes.data as { trial_ends_at?: string | null } | null)?.trial_ends_at ?? null,
+            renews_on: (schoolMetaRes.data as { renews_on?: string | null } | null)?.renews_on ?? null,
+            isSuperAdmin: Boolean(staff.isSuperAdmin),
+          }}
+          subscriptions={(subsRes.data ?? []) as Array<{ id: string; reference: string; amount_kobo: number; student_count: number; teacher_count: number; campus_count: number; ai_credit_pack: string; status: string; paid_at: string | null; billing_period_end: string | null; created_at: string }>}
         />
       </div>
     </div>

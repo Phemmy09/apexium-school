@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { PricingCalculator } from '@/components/platform/PricingCalculator';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { isLocalPreviewMode } from '@/lib/tenant/local-preview';
 
@@ -225,6 +226,9 @@ export default async function PlatformRootPage() {
             })}
           </div>
         </section>
+
+        {/* Dynamic Pricing & 90-Day Free Trial Calculator */}
+        <PricingCalculator />
 
         {/* Featured Case Study */}
         <section className="rounded-2xl border border-amber-500/30 bg-gradient-to-r from-amber-500/10 via-slate-900/90 to-emerald-900/20 p-6 sm:p-8 flex flex-wrap items-center justify-between gap-6">

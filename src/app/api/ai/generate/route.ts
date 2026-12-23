@@ -30,6 +30,27 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, error: { code: 'VALIDATION', message: 'Provide class, subject, and topic.' } }, { status: 400 });
   }
 
+  const { client, schoolId } = await getDbForSchool(staff.schoolId);
+  const { data: settingsRow } = await client
+    .from('school_settings')
+    .select('ai_token_balance')
+    .eq('school_id', schoolId)
+    .maybeSingle();
+
+  const currentBalance = Number(settingsRow?.ai_token_balance ?? 1000);
+  if (currentBalance <= 0) {
+    return NextResponse.json(
+      {
+        ok: false,
+        error: {
+          code: 'AI_CREDITS_EXHAUSTED',
+          message: 'Your monthly AI credit balance is 0. Upgrade your Agentic AI credit pack in Admin → Billing & Plan.',
+        },
+      },
+      { status: 402 }
+    );
+  }
+
   const result = await generateTeachingAsset({
     kind: parsed.data.kind,
     className: parsed.data.class_name,
@@ -38,7 +59,6 @@ export async function POST(req: NextRequest) {
     sourceNote: parsed.data.source_note,
   });
 
-  const { client, schoolId } = await getDbForSchool(staff.schoolId);
   await client.from('ai_generations').insert({
     school_id: schoolId,
     kind: parsed.data.kind,
@@ -49,6 +69,11 @@ export async function POST(req: NextRequest) {
     tokens_used: result.provider === 'template_offline' ? 0 : 1,
     created_by: staff.userId,
   });
+
+  await client
+    .from('school_settings')
+    .update({ ai_token_balance: Math.max(0, currentBalance - 1) })
+    .eq('school_id', schoolId);
 
   return NextResponse.json({ ok: true, data: result });
 }

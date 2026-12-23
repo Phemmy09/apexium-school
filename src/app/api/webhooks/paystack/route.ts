@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { verifyPaystackSignature } from '@/lib/payments/paystack';
-import { enqueueNotification } from '@/lib/notifications/outbox';
+import { enqueueNotification, getPlatformInfoEmail } from '@/lib/notifications/outbox';
 import { writeAuditLog } from '@/lib/security/audit';
 import { formatNaira } from '@/lib/format';
 import { logEvent } from '@/lib/security/logger';
@@ -14,10 +14,18 @@ interface PaystackWebhookPayload {
     amount?: number;
     channel?: string;
     paid_at?: string;
-    customer?: { email?: string; phone?: string };
-    authorization?: { receiver_bank_account_number?: string; receiver_bank?: string };
+    customer?: { email?: string; phone?: string; customer_code?: string };
+    authorization?: {
+      authorization_code?: string;
+      reusable?: boolean;
+      receiver_bank_account_number?: string;
+      receiver_bank?: string;
+    };
     metadata?: {
       school_id?: string;
+      billing_type?: string;
+      ai_credit_pack?: string;
+      ai_credits_grant?: number;
     };
   };
 }
@@ -67,6 +75,111 @@ export async function POST(req: NextRequest) {
 
   if (existingEvent?.processed_at) {
     return NextResponse.json({ ok: true, data: { duplicate: true } });
+  }
+
+  // Handle SaaS Platform Subscription payments (settles 100% to Apexium owner account)
+  const { data: subRow } = await admin
+    .from('platform_subscriptions')
+    .select('id, school_id, status, student_count, teacher_count, campus_count, ai_credit_pack, amount_kobo')
+    .eq('reference', reference)
+    .maybeSingle();
+
+  if (subRow && eventType === 'charge.success' && subRow.status !== 'paid') {
+    const now = new Date();
+    const periodEnd = new Date(now.getTime() + 30 * 86_400_000);
+    const authCode =
+      payload.data?.authorization?.reusable && payload.data?.authorization?.authorization_code
+        ? String(payload.data.authorization.authorization_code)
+        : '';
+    const customerCode = String(payload.data?.customer?.customer_code ?? '');
+
+    await admin
+      .from('platform_subscriptions')
+      .update({
+        status: 'paid',
+        paystack_authorization_code: authCode,
+        paystack_customer_code: customerCode,
+        billing_period_start: now.toISOString(),
+        billing_period_end: periodEnd.toISOString(),
+        paid_at: payload.data?.paid_at ?? now.toISOString(),
+      })
+      .eq('id', subRow.id);
+
+    await admin
+      .from('schools')
+      .update({ status: 'active', renews_on: periodEnd.toISOString() })
+      .eq('id', subRow.school_id);
+
+    const grantCredits = Number(payload.data?.metadata?.ai_credits_grant ?? 1000);
+    const { data: stRow } = await admin
+      .from('school_settings')
+      .select('ai_token_balance, leadership_email, contact_email')
+      .eq('school_id', subRow.school_id)
+      .maybeSingle();
+
+    await admin
+      .from('school_settings')
+      .update({
+        ai_token_balance: Number(stRow?.ai_token_balance ?? 0) + grantCredits,
+        ai_credit_pack: subRow.ai_credit_pack,
+      })
+      .eq('school_id', subRow.school_id);
+
+    const { data: schRow } = await admin
+      .from('schools')
+      .select('name')
+      .eq('id', subRow.school_id)
+      .maybeSingle();
+
+    const paidAmountFormatted = formatNaira(Number(payload.data?.amount ?? subRow.amount_kobo));
+    const ownerEmail = String(stRow?.leadership_email || stRow?.contact_email || '').toLowerCase();
+
+    if (ownerEmail) {
+      await enqueueNotification({
+        schoolId: String(subRow.school_id),
+        channel: 'email',
+        recipient: ownerEmail,
+        template: 'subscription_receipt',
+        payload: {
+          school_name: schRow?.name ?? 'School',
+          amount_formatted: paidAmountFormatted,
+          reference,
+          ai_credit_pack: String(subRow.ai_credit_pack),
+          next_renewal_date: periodEnd.toISOString().slice(0, 10),
+        },
+        idempotencyKey: `sub_receipt:${subRow.id}:owner`,
+        sendNow: true,
+      });
+    }
+
+    await enqueueNotification({
+      schoolId: String(subRow.school_id),
+      channel: 'email',
+      recipient: getPlatformInfoEmail(),
+      template: 'subscription_paid_owner_alert',
+      payload: {
+        school_name: schRow?.name ?? 'School',
+        amount_formatted: paidAmountFormatted,
+        reference,
+        breakdown: `${subRow.student_count} students, ${subRow.teacher_count} teachers, ${subRow.campus_count} campus(es), AI pack: ${subRow.ai_credit_pack}`,
+      },
+      idempotencyKey: `sub_receipt:${subRow.id}:platform`,
+      sendNow: true,
+    });
+
+    await admin.from('webhook_events').upsert(
+      {
+        provider: 'paystack',
+        provider_event_id: providerEventId,
+        school_id: subRow.school_id,
+        event_type: eventType,
+        payload: payload as unknown as Record<string, unknown>,
+        processed_at: now.toISOString(),
+      },
+      { onConflict: 'provider_event_id' }
+    );
+
+    return NextResponse.json({ ok: true, data: { subscription_activated: true } });
   }
 
   const { data: payment } = await admin

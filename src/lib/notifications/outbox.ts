@@ -580,6 +580,68 @@ function renderTemplate(template: string, payload: Record<string, unknown>): Ren
         ctaUrl: letterUrl,
       };
     }
+    case 'subscription_receipt': {
+      const amount = String(payload.amount_formatted ?? '');
+      const ref = String(payload.reference ?? '');
+      const nextDate = String(payload.next_renewal_date ?? '');
+      const pack = String(payload.ai_credit_pack ?? 'standard');
+      return {
+        fromName: 'Apexium School OS',
+        subject: `Subscription Confirmed (${amount}) — ${schoolName}`,
+        heading: 'Your Apexium Subscription Is Active!',
+        html: `
+          <p>Thank you! Your monthly subscription payment for <strong>${escapeHtml(schoolName)}</strong> has been confirmed.</p>
+          <table width="100%" cellpadding="10" cellspacing="0" style="background:#ECFDF5;border:1px solid #6EE7B7;border-radius:10px;margin:16px 0;font-size:13px;">
+            <tr><td><strong>Amount Paid:</strong></td><td style="font-weight:700;">${escapeHtml(amount)}</td></tr>
+            <tr><td><strong>Reference:</strong></td><td style="font-family:monospace;">${escapeHtml(ref)}</td></tr>
+            <tr><td><strong>AI Credit Pack:</strong></td><td style="text-transform:capitalize;">${escapeHtml(pack)}</td></tr>
+            ${nextDate ? `<tr><td><strong>Next Auto-Renewal:</strong></td><td>${escapeHtml(nextDate)}</td></tr>` : ''}
+          </table>
+        `,
+        text: `Subscription confirmed for ${schoolName}: ${amount} (Ref: ${ref}). Pack: ${pack}. Next renewal: ${nextDate}.`,
+        ctaLabel: 'Open Staff Admin Dashboard',
+        ctaUrl: `${siteUrl}/admin`,
+      };
+    }
+    case 'subscription_paid_owner_alert': {
+      const amount = String(payload.amount_formatted ?? '');
+      const ref = String(payload.reference ?? '');
+      const breakdown = String(payload.breakdown ?? '');
+      return {
+        fromName: 'Apexium Billing',
+        subject: `💰 Payment Received: ${amount} from ${schoolName}`,
+        heading: 'New School Subscription Payment Settled',
+        html: `
+          <p>A school has paid its monthly subscription directly into your Paystack account:</p>
+          <ul style="padding-left:18px;">
+            <li><strong>School:</strong> ${escapeHtml(schoolName)}</li>
+            <li><strong>Amount:</strong> ${escapeHtml(amount)}</li>
+            <li><strong>Reference:</strong> <code>${escapeHtml(ref)}</code></li>
+            ${breakdown ? `<li><strong>Breakdown:</strong> ${escapeHtml(breakdown)}</li>` : ''}
+          </ul>
+        `,
+        text: `New subscription payment: ${amount} from ${schoolName} (Ref: ${ref}). ${breakdown}`,
+        ctaLabel: 'Open Super Admin',
+        ctaUrl: `${siteUrl}/super-admin`,
+      };
+    }
+    case 'trial_ending_reminder': {
+      const daysLeft = String(payload.days_left ?? '7');
+      const amount = String(payload.amount_formatted ?? '₦5,000');
+      return {
+        fromName: 'Apexium School OS',
+        subject: `Your 90-Day Free Trial Ends in ${daysLeft} Day(s) — ${schoolName}`,
+        heading: 'Keep Your School Portal Running Seamlessly',
+        html: `
+          <p>Your 3-month free trial of <strong>Apexium School OS</strong> for <strong>${escapeHtml(schoolName)}</strong> ends in <strong>${escapeHtml(daysLeft)} day(s)</strong>.</p>
+          <p>Based on your current usage, your estimated monthly plan is <strong>${escapeHtml(amount)}/month</strong> (starting from ₦5,000/mo).</p>
+          <p>Activate automatic monthly billing now so parents, teachers, and students experience zero interruption.</p>
+        `,
+        text: `Your 90-day free trial for ${schoolName} ends in ${daysLeft} day(s). Estimated plan: ${amount}/month. Activate at ${siteUrl}/admin`,
+        ctaLabel: 'Activate Billing & Plan',
+        ctaUrl: `${siteUrl}/admin`,
+      };
+    }
     default:
       return {
         fromName: schoolName,

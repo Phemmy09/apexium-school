@@ -103,6 +103,8 @@ export interface SchoolSettings {
   exam_max?: number;
   use_result_pins?: boolean;
   ai_token_balance?: number;
+  campus_count?: number;
+  ai_credit_pack?: 'standard' | 'growth' | 'enterprise';
   portal_toggles?: PortalOtherToggles;
   feature_flags: SchoolFeatureFlags;
 }

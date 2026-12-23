@@ -44,6 +44,8 @@ import {
   type ScoreMatrixRow,
 } from '@/components/admin/BroadsheetAndTraitsPanel';
 import { CrmLeadsPanel, type CrmLeadView } from '@/components/admin/CrmLeadsPanel';
+import { BillingPlanTab, type SubscriptionHistoryRow } from '@/components/admin/BillingPlanTab';
+import { getTrialBillingState, type AiCreditPackId } from '@/lib/billing/pricing';
 import { AiAssistantTab, ControlPanelTab } from '@/components/admin/AiAndControlPanelTab';
 import type { Notice, SchoolRole, SchoolSettings } from '@/types/database';
 import type {
@@ -130,6 +132,8 @@ export function StaffAdminClient({
   allScores = [],
   campusTours = [],
   crmLeads = [],
+  schoolBilling = { status: 'active', trial_ends_at: null, renews_on: null, isSuperAdmin: false },
+  subscriptions = [],
 }: {
   schoolId: string;
   schoolSlug: string;
@@ -182,10 +186,19 @@ export function StaffAdminClient({
     status: string;
   }>;
   crmLeads?: CrmLeadView[];
+  schoolBilling?: {
+    status: string;
+    trial_ends_at: string | null;
+    renews_on: string | null;
+    isSuperAdmin: boolean;
+  };
+  subscriptions?: SubscriptionHistoryRow[];
 }) {
+  const billingState = getTrialBillingState(schoolBilling);
+  const effectiveLocked = billingState.isLocked && !schoolBilling.isSuperAdmin;
   const [tab, setTab] = useState<
-    'portal' | 'results' | 'cbt' | 'attendance' | 'bursary' | 'ai' | 'website' | 'control'
-  >('portal');
+    'portal' | 'results' | 'cbt' | 'attendance' | 'bursary' | 'ai' | 'website' | 'control' | 'billing'
+  >(effectiveLocked ? 'billing' : 'portal');
   const [feedback, setFeedback] = useState('');
   const [uploadingMedia, setUploadingMedia] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
@@ -255,30 +268,50 @@ export function StaffAdminClient({
         </div>
       </div>
 
-      {/* Top Portal Menu */}
-      <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
-        {[
-          { id: 'portal', label: 'School Portal' },
-          { id: 'results', label: 'Process Results & PINs' },
-          { id: 'cbt', label: 'CBT & e-Learning' },
-          { id: 'attendance', label: 'Attendance & cPanel' },
-          { id: 'bursary', label: 'Bursary & Accounts' },
-          { id: 'ai', label: 'AI Teaching Assistant' },
-          { id: 'website', label: 'Website, Gallery & Inbox' },
-          { id: 'control', label: 'Control Panel' },
-        ].map((t) => (
+      {/* 90-Day Trial Countdown / Renewal Banner */}
+      {billingState.phase === 'trial_active' && (
+        <div className="rounded-xl border border-amber-400 bg-amber-50 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-950">
+          <span>
+            <strong>90-Day Free Trial Active:</strong> {billingState.daysLeft} day(s) remaining with
+            full feature access. Plans start from <strong>₦5,000/month</strong> afterwards.
+          </span>
           <button
-            key={t.id}
             type="button"
-            onClick={() => setTab(t.id as typeof tab)}
-            className={`rounded-lg px-3.5 py-2 text-xs font-bold cursor-pointer ${
-              tab === t.id ? 'bg-slate-950 text-amber-300' : 'bg-white border border-slate-200 text-slate-700 hover:border-amber-400'
-            }`}
+            onClick={() => setTab('billing')}
+            className="rounded-lg bg-slate-950 px-3 py-1.5 font-bold text-amber-300 cursor-pointer"
           >
-            {t.label}
+            View Billing &amp; Plan →
           </button>
-        ))}
-      </div>
+        </div>
+      )}
+
+      {/* Top Portal Menu */}
+      {!effectiveLocked && (
+        <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
+          {[
+            { id: 'portal', label: 'School Portal' },
+            { id: 'results', label: 'Process Results & PINs' },
+            { id: 'cbt', label: 'CBT & e-Learning' },
+            { id: 'attendance', label: 'Attendance & cPanel' },
+            { id: 'bursary', label: 'Bursary & Accounts' },
+            { id: 'ai', label: 'AI Teaching Assistant' },
+            { id: 'website', label: 'Website, Gallery & Inbox' },
+            { id: 'control', label: 'Control Panel' },
+            { id: 'billing', label: 'Billing & Plan' },
+          ].map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setTab(t.id as typeof tab)}
+              className={`rounded-lg px-3.5 py-2 text-xs font-bold cursor-pointer ${
+                tab === t.id ? 'bg-slate-950 text-amber-300' : 'bg-white border border-slate-200 text-slate-700 hover:border-amber-400'
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+      )}
 
       {feedback && (
         <div className="rounded-lg bg-amber-50 border border-amber-300 p-3 text-sm text-amber-950">
@@ -759,6 +792,22 @@ export function StaffAdminClient({
             )}
           </Card>
         </div>
+      )}
+
+      {tab === 'billing' && (
+        <BillingPlanTab
+          schoolName={schoolName}
+          status={schoolBilling.status}
+          trialEndsAt={schoolBilling.trial_ends_at}
+          renewsOn={schoolBilling.renews_on}
+          studentCount={students.length}
+          teacherCount={staffProfiles.length}
+          initialCampusCount={Number(settings.campus_count ?? 1)}
+          initialAiPack={(settings.ai_credit_pack ?? 'standard') as AiCreditPackId}
+          aiTokenBalance={Number(settings.ai_token_balance ?? 1000)}
+          subscriptions={subscriptions}
+          isOwner={role === 'owner' || Boolean(schoolBilling.isSuperAdmin)}
+        />
       )}
 
       {tab === 'control' && (

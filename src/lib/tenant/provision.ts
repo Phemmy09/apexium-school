@@ -247,13 +247,15 @@ export async function provisionNewSchool(
   }
 
   const cleanName = sanitizePlainText(input.name, 140);
+  const trialEndsAt = new Date(Date.now() + 90 * 86_400_000).toISOString();
   const { data: school, error: schoolErr } = await admin
     .from('schools')
     .insert({
       name: cleanName,
       secondary_name: input.secondary_name ? sanitizePlainText(input.secondary_name, 140) : null,
       slug,
-      status: 'active',
+      status: input.source === 'public_self_onboard' ? 'trial' : 'active',
+      trial_ends_at: trialEndsAt,
       timezone: 'Africa/Lagos',
     })
     .select('id, slug, name')
@@ -291,6 +293,9 @@ export async function provisionNewSchool(
     phone_primary: phone,
     whatsapp_number: whatsapp,
     school_code: schoolCode,
+    ai_token_balance: 1000,
+    campus_count: 1,
+    ai_credit_pack: 'standard',
     bank_payment_instructions:
       'Pay school fees online with instant official receipts or record payments at the school bursary.',
   });
