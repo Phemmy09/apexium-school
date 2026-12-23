@@ -43,6 +43,7 @@ import {
   BroadsheetAndTraitsPanel,
   type ScoreMatrixRow,
 } from '@/components/admin/BroadsheetAndTraitsPanel';
+import { CrmLeadsPanel, type CrmLeadView } from '@/components/admin/CrmLeadsPanel';
 import { AiAssistantTab, ControlPanelTab } from '@/components/admin/AiAndControlPanelTab';
 import type { Notice, SchoolRole, SchoolSettings } from '@/types/database';
 import type {
@@ -128,6 +129,7 @@ export function StaffAdminClient({
   virtualAccounts = [],
   allScores = [],
   campusTours = [],
+  crmLeads = [],
 }: {
   schoolId: string;
   schoolSlug: string;
@@ -179,6 +181,7 @@ export function StaffAdminClient({
     notes: string;
     status: string;
   }>;
+  crmLeads?: CrmLeadView[];
 }) {
   const [tab, setTab] = useState<
     'portal' | 'results' | 'cbt' | 'attendance' | 'bursary' | 'ai' | 'website' | 'control'
@@ -713,6 +716,9 @@ export function StaffAdminClient({
               </div>
             )}
           </Card>
+
+          {/* Segmented CRM Leads & Targeted Email Campaigns */}
+          <CrmLeadsPanel leads={crmLeads} />
 
           {/* Parent Contact Inquiries Inbox */}
           <Card className="space-y-4">

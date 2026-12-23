@@ -8,7 +8,8 @@ import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { noticeWriteSchema } from '@/lib/validation/schemas';
 import { sanitizePlainText } from '@/lib/security/sanitize';
 import { writeAuditLog } from '@/lib/security/audit';
-import { enqueueNotification } from '@/lib/notifications/outbox';
+import { enqueueNotification, sendBrandedEmail, getPlatformSiteUrl } from '@/lib/notifications/outbox';
+import { upsertCrmLead, normalizeTag } from '@/lib/crm/leads';
 import type { ActionResult } from '@/types/database';
 
 export async function createNoticeAction(input: unknown): Promise<ActionResult<{ id: string }>> {
@@ -428,6 +429,21 @@ export async function enrollAdmittedApplicantAction(
       idempotencyKey: `admission_enrolled:${applicationId}:${String(student.admission_number)}`,
       sendNow: true,
     });
+
+    await upsertCrmLead({
+      schoolId,
+      email: parentEmail,
+      fullName: String(app.parent_name ?? ''),
+      phone: String(app.parent_phone ?? ''),
+      segment: 'enrolled_parent',
+      tags: ['enrolled', String(app.class_applying)],
+      stage: 'converted',
+      source: 'enrollment',
+      metadata: {
+        admission_number: String(student.admission_number),
+        class_name: String(app.class_applying),
+      },
+    });
   }
 
   await writeAuditLog({
@@ -524,6 +540,16 @@ export async function sendOfferLetterEmailAction(
     sendNow: true,
   });
 
+  await upsertCrmLead({
+    schoolId,
+    email: parentEmail,
+    fullName: String(app.parent_name ?? ''),
+    segment: 'prospective_parent_admission',
+    tags: ['admitted', 'offer-letter-sent', String(app.class_applying)],
+    stage: 'qualified',
+    source: 'offer_letter',
+  });
+
   return { ok: true, data: { sent: true } };
 }
 
@@ -549,4 +575,81 @@ export async function updateCampusTourStatusAction(
 
   revalidatePath('/admin');
   return { ok: true, data: { updated: true } };
+}
+
+export async function sendSegmentedCampaignAction(input: {
+  segment?: string;
+  tag?: string;
+  subject: string;
+  message: string;
+}): Promise<ActionResult<{ matched: number; sent: number }>> {
+  const staff = await getStaffContext();
+  if (!staff || (staff.role !== 'owner' && staff.role !== 'editor')) {
+    return { ok: false, error: { code: 'FORBIDDEN', message: 'Owner or Editor role required.' } };
+  }
+
+  const subject = sanitizePlainText(input.subject, 160);
+  const message = sanitizePlainText(input.message, 4000);
+  if (!subject || !message) {
+    return { ok: false, error: { code: 'VALIDATION', message: 'Subject and message are required.' } };
+  }
+
+  const { client, schoolId } = await getDbForSchool(staff.schoolId);
+  let query = client
+    .from('crm_leads')
+    .select('email, full_name')
+    .eq('school_id', schoolId)
+    .eq('unsubscribed', false)
+    .limit(200);
+
+  if (input.segment && input.segment !== 'all') {
+    query = query.eq('segment', input.segment);
+  }
+  if (input.tag && input.tag !== 'all') {
+    query = query.contains('tags', [normalizeTag(input.tag)]);
+  }
+
+  const { data: leads, error } = await query;
+  if (error || !leads) {
+    return { ok: false, error: { code: 'DB_ERROR', message: 'Could not query segmented leads.' } };
+  }
+
+  const siteUrl = getPlatformSiteUrl();
+  const safeHtml = message
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/\n/g, '<br/>');
+
+  let sent = 0;
+  for (const lead of leads) {
+    const email = String(lead.email ?? '').trim().toLowerCase();
+    if (!email) continue;
+    try {
+      await sendBrandedEmail({
+        to: email,
+        fromName: staff.schoolName,
+        subject,
+        heading: subject,
+        bodyHtml: `<p>Dear ${String(lead.full_name || 'Parent / Guardian').replace(/</g, '&lt;')},</p><p>${safeHtml}</p>`,
+        bodyText: `Dear ${String(lead.full_name || 'Parent / Guardian')},\n\n${message}`,
+        ctaLabel: 'Visit School Website',
+        ctaUrl: `${siteUrl}/s/${staff.schoolSlug}`,
+      });
+      sent += 1;
+    } catch {
+      // Continue sending to remaining recipients in the segment
+    }
+  }
+
+  await writeAuditLog({
+    schoolId,
+    actorUserId: staff.userId,
+    action: 'crm.campaign_sent',
+    targetTable: 'crm_leads',
+    targetId: schoolId,
+    metadata: { segment: input.segment || 'all', tag: input.tag || 'all', matched: leads.length, sent },
+  });
+
+  return { ok: true, data: { matched: leads.length, sent } };
 }

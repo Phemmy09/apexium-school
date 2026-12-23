@@ -8,6 +8,7 @@ import { checkRateLimit } from '@/lib/security/rate-limit';
 import { verifyTurnstileToken } from '@/lib/security/turnstile';
 import { sanitizePlainText } from '@/lib/security/sanitize';
 import { enqueueNotification } from '@/lib/notifications/outbox';
+import { upsertCrmLead } from '@/lib/crm/leads';
 import { writeAuditLog } from '@/lib/security/audit';
 import { logEvent } from '@/lib/security/logger';
 
@@ -130,6 +131,23 @@ export async function POST(req: NextRequest) {
   }
 
   const studentFullName = `${sanitizePlainText(input.student_first_name, 100)} ${sanitizePlainText(input.student_last_name, 100)}`.trim();
+
+  await upsertCrmLead({
+    schoolId,
+    email: input.parent_email.toLowerCase(),
+    fullName: sanitizePlainText(input.parent_name, 120),
+    phone: input.parent_phone,
+    segment: 'prospective_parent_admission',
+    tags: [inserted.section, inserted.class_applying, 'admission-pending'],
+    stage: 'new',
+    source: 'admission_form',
+    metadata: {
+      application_number: inserted.application_number,
+      student_name: studentFullName,
+      section: inserted.section,
+      class_applying: inserted.class_applying,
+    },
+  });
 
   await enqueueNotification({
     schoolId,

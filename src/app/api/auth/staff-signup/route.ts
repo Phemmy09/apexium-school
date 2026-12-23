@@ -6,6 +6,7 @@ import { sanitizePlainText } from '@/lib/security/sanitize';
 import { normalizeNigerianPhone } from '@/lib/format';
 import { writeAuditLog } from '@/lib/security/audit';
 import { enqueueNotification, getSuperAdminAlertEmail } from '@/lib/notifications/outbox';
+import { upsertCrmLead } from '@/lib/crm/leads';
 
 const staffSignupSchema = z.object({
   school_id: z.string().uuid('Please select a school.'),
@@ -142,6 +143,18 @@ export async function POST(req: NextRequest) {
     },
     idempotencyKey: `staff_signup:${created.user.id}:applicant`,
     sendNow: true,
+  });
+
+  await upsertCrmLead({
+    schoolId: school.id,
+    email,
+    fullName,
+    phone,
+    segment: 'staff_lead',
+    tags: ['staff-signup', input.requested_role],
+    stage: 'new',
+    source: 'staff_signup',
+    metadata: { role_title: roleTitle, requested_role: input.requested_role },
   });
 
   await enqueueNotification({

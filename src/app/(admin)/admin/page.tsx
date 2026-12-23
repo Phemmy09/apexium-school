@@ -100,6 +100,7 @@ export default async function StaffAdminPage({
     dvaRes,
     allScoresRes,
     toursRes,
+    crmLeadsRes,
   ] = await Promise.all([
     client
       .from('school_settings')
@@ -238,6 +239,12 @@ export default async function StaffAdminPage({
       .eq('school_id', schoolId)
       .order('preferred_date', { ascending: false })
       .limit(50),
+    client
+      .from('crm_leads')
+      .select('id, email, full_name, phone, segment, tags, stage, source, last_activity_at')
+      .eq('school_id', schoolId)
+      .order('last_activity_at', { ascending: false })
+      .limit(200),
   ]);
 
   return (
@@ -296,6 +303,7 @@ export default async function StaffAdminPage({
           virtualAccounts={(dvaRes.data ?? []) as Array<{ id: string; student_id: string; bank_name: string; account_number: string; account_name: string; provider: string }>}
           allScores={(allScoresRes.data ?? []) as Array<{ student_id: string; subject_id: string; ca1_score: number; ca2_score: number; exam_score: number; total_score: number | null }>}
           campusTours={(toursRes.data ?? []) as Array<{ id: string; parent_name: string; parent_email: string; parent_phone: string; preferred_date: string; preferred_time: string; section_interest: string; notes: string; status: string }>}
+          crmLeads={(crmLeadsRes.data ?? []) as Array<{ id: string; email: string; full_name: string; phone: string; segment: string; tags: string[]; stage: string; source: string; last_activity_at: string }>}
         />
       </div>
     </div>

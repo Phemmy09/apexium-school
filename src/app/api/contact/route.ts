@@ -7,6 +7,7 @@ import { checkRateLimit } from '@/lib/security/rate-limit';
 import { verifyTurnstileToken } from '@/lib/security/turnstile';
 import { sanitizePlainText } from '@/lib/security/sanitize';
 import { enqueueNotification } from '@/lib/notifications/outbox';
+import { upsertCrmLead } from '@/lib/crm/leads';
 
 export async function POST(req: NextRequest) {
   const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || '127.0.0.1';
@@ -88,6 +89,18 @@ export async function POST(req: NextRequest) {
       { status: 500 }
     );
   }
+
+  await upsertCrmLead({
+    schoolId: ctx.school.id,
+    email: cleanEmail,
+    fullName: cleanName,
+    phone: cleanPhone,
+    segment: 'website_inquiry',
+    tags: ['contact-inquiry'],
+    stage: 'new',
+    source: 'contact_form',
+    metadata: { subject: cleanSubject },
+  });
 
   await enqueueNotification({
     schoolId: ctx.school.id,

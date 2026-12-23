@@ -11,6 +11,7 @@ import {
   getSuperAdminAlertEmail,
   sendBrandedEmail,
 } from '@/lib/notifications/outbox';
+import { upsertCrmLead } from '@/lib/crm/leads';
 
 export type SchoolPreset = 'unified' | 'primary' | 'secondary';
 
@@ -580,6 +581,24 @@ export async function provisionNewSchool(
     targetTable: 'schools',
     targetId: schoolId,
     metadata: { preset: input.preset, ownerStatus },
+  });
+
+  // Track every onboarded school owner in Apexium's platform-level CRM (school_id = null)
+  await upsertCrmLead({
+    schoolId: null,
+    email: ownerEmail || input.contact_email.toLowerCase(),
+    fullName: ownerEmail ? ownerName : cleanName,
+    phone,
+    segment: 'school_owner',
+    tags: [input.source || 'self_onboard', `preset-${input.preset}`, String(school.slug)],
+    stage: 'converted',
+    source: input.source || 'self_onboard',
+    metadata: {
+      school_id: schoolId,
+      school_name: String(school.name),
+      slug: String(school.slug),
+      preset: input.preset,
+    },
   });
 
   return {

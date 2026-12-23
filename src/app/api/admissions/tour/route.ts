@@ -6,6 +6,7 @@ import { checkRateLimit } from '@/lib/security/rate-limit';
 import { verifyTurnstileToken } from '@/lib/security/turnstile';
 import { sanitizePlainText } from '@/lib/security/sanitize';
 import { enqueueNotification } from '@/lib/notifications/outbox';
+import { upsertCrmLead } from '@/lib/crm/leads';
 
 const tourSchema = z.object({
   school_slug: z.string().trim().min(2).max(80),
@@ -79,6 +80,22 @@ export async function POST(req: NextRequest) {
   if (error || !inserted) {
     return NextResponse.json({ ok: false, error: { code: 'DB_ERROR', message: 'Could not schedule campus tour.' } }, { status: 500 });
   }
+
+  await upsertCrmLead({
+    schoolId: ctx.school.id,
+    email: cleanEmail,
+    fullName: cleanName,
+    phone: cleanPhone,
+    segment: 'prospective_parent_tour',
+    tags: ['campus-tour', cleanSection],
+    stage: 'engaged',
+    source: 'campus_tour',
+    metadata: {
+      preferred_date: input.preferred_date,
+      preferred_time: input.preferred_time || '10:00 AM',
+      section_interest: cleanSection,
+    },
+  });
 
   await enqueueNotification({
     schoolId: ctx.school.id,
