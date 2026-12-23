@@ -120,7 +120,7 @@ export async function POST(req: NextRequest) {
 
       const { data: schoolRow } = await admin
         .from('schools')
-        .select('name')
+        .select('name, slug')
         .eq('id', payment.school_id)
         .maybeSingle();
 
@@ -137,10 +137,12 @@ export async function POST(req: NextRequest) {
           template: 'payment_receipt',
           payload: {
             school_name: schoolRow?.name ?? 'School',
+            school_slug: schoolRow?.slug ?? '',
             reference,
             amount_formatted: formatNaira(paidAmountKobo),
           },
           idempotencyKey: `payment:${payment.id}:receipt`,
+          sendNow: true,
         });
       } else {
         const { data: settingsRow } = await admin

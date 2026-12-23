@@ -6,6 +6,7 @@ import { getCurrentSchool } from '@/lib/tenant/resolve';
 import { checkRateLimit } from '@/lib/security/rate-limit';
 import { verifyTurnstileToken } from '@/lib/security/turnstile';
 import { sanitizePlainText } from '@/lib/security/sanitize';
+import { enqueueNotification } from '@/lib/notifications/outbox';
 
 export async function POST(req: NextRequest) {
   const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || '127.0.0.1';
@@ -61,21 +62,66 @@ export async function POST(req: NextRequest) {
   const admin = isLocalPreviewMode()
     ? createLocalPreviewClient(ctx.school.id)
     : createSupabaseAdminClient();
-  const { error } = await admin.from('contact_messages').insert({
-    school_id: ctx.school.id,
-    full_name: sanitizePlainText(parsed.data.full_name, 120),
-    email: parsed.data.email.toLowerCase(),
-    phone: sanitizePlainText(parsed.data.phone, 30),
-    subject: sanitizePlainText(parsed.data.subject, 160),
-    message: sanitizePlainText(parsed.data.message, 2500),
-    status: 'unread',
-  });
+  const cleanName = sanitizePlainText(parsed.data.full_name, 120);
+  const cleanEmail = parsed.data.email.toLowerCase();
+  const cleanPhone = sanitizePlainText(parsed.data.phone, 30);
+  const cleanSubject = sanitizePlainText(parsed.data.subject, 160);
+  const cleanMessage = sanitizePlainText(parsed.data.message, 2500);
 
-  if (error) {
+  const { data: inserted, error } = await admin
+    .from('contact_messages')
+    .insert({
+      school_id: ctx.school.id,
+      full_name: cleanName,
+      email: cleanEmail,
+      phone: cleanPhone,
+      subject: cleanSubject,
+      message: cleanMessage,
+      status: 'unread',
+    })
+    .select('id')
+    .single();
+
+  if (error || !inserted) {
     return NextResponse.json(
       { ok: false, error: { code: 'DB_ERROR', message: 'Could not save inquiry.' } },
       { status: 500 }
     );
+  }
+
+  await enqueueNotification({
+    schoolId: ctx.school.id,
+    channel: 'email',
+    recipient: cleanEmail,
+    template: 'contact_received',
+    payload: {
+      school_name: ctx.school.name,
+      school_slug: ctx.school.slug,
+      full_name: cleanName,
+      subject: cleanSubject,
+    },
+    idempotencyKey: `contact:${inserted.id}:sender`,
+    sendNow: true,
+  });
+
+  if (ctx.settings.contact_email) {
+    await enqueueNotification({
+      schoolId: ctx.school.id,
+      channel: 'email',
+      recipient: ctx.settings.contact_email.toLowerCase(),
+      template: 'contact_school_alert',
+      payload: {
+        school_name: ctx.school.name,
+        school_slug: ctx.school.slug,
+        full_name: cleanName,
+        email: cleanEmail,
+        phone: cleanPhone,
+        subject: cleanSubject,
+        message: cleanMessage,
+      },
+      idempotencyKey: `contact:${inserted.id}:school_alert`,
+      sendNow: true,
+    });
   }
 
   return NextResponse.json({ ok: true, data: { received: true } }, { status: 201 });

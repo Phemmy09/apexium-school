@@ -38,11 +38,13 @@ export function AdmissionsClient({
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileKey, setTurnstileKey] = useState(0);
   const [submittedApp, setSubmittedApp] = useState<{
     application_number: string;
     student_name: string;
     section: string;
     class_applying: string;
+    parent_email?: string;
   } | null>(null);
 
   const [lookupNumber, setLookupNumber] = useState('');
@@ -58,10 +60,12 @@ export function AdmissionsClient({
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const form = e.currentTarget;
     setErrorMsg('');
     setSubmitting(true);
 
-    const formData = new FormData(e.currentTarget);
+    const formData = new FormData(form);
+    const parentEmail = String(formData.get('parent_email') ?? '');
     const payload = {
       school_slug: schoolSlug,
       session_id: String(formData.get('session_id') ?? ''),
@@ -76,7 +80,7 @@ export function AdmissionsClient({
       parent_name: String(formData.get('parent_name') ?? ''),
       parent_relationship: String(formData.get('parent_relationship') ?? 'Parent / Guardian'),
       parent_phone: String(formData.get('parent_phone') ?? ''),
-      parent_email: String(formData.get('parent_email') ?? ''),
+      parent_email: parentEmail,
       home_address: String(formData.get('home_address') ?? ''),
       medical_notes: String(formData.get('medical_notes') ?? ''),
       consent_accepted: formData.get('consent_accepted') === 'on',
@@ -103,8 +107,10 @@ export function AdmissionsClient({
       if (!res.ok || !json.ok || !json.data) {
         throw new Error(json.error?.message || 'Unable to submit application.');
       }
-      setSubmittedApp(json.data);
-      e.currentTarget.reset();
+      setSubmittedApp({ ...json.data, parent_email: parentEmail });
+      form.reset();
+      setTurnstileToken('');
+      setTurnstileKey((k) => k + 1);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Submission failed.');
     } finally {
@@ -268,7 +274,7 @@ export function AdmissionsClient({
               </div>
 
               <div className="sm:col-span-2">
-                <TurnstileWidget onToken={setTurnstileToken} />
+                <TurnstileWidget onToken={setTurnstileToken} resetKey={turnstileKey} />
               </div>
 
               {errorMsg && (
@@ -296,7 +302,10 @@ export function AdmissionsClient({
                 {submittedApp.class_applying})
               </p>
               <p className="text-xs text-emerald-800">
-                Keep your reference code and registered phone number to track your admission status.
+                A confirmation email with your reference code{' '}
+                <strong>{submittedApp.application_number}</strong> has been sent to{' '}
+                <strong>{submittedApp.parent_email || 'your registered email'}</strong>. Keep this code
+                and your registered phone number to track your admission status.
               </p>
             </div>
           )}

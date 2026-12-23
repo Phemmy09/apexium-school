@@ -178,11 +178,13 @@ export function AiAssistantTab({
 }
 
 export function ControlPanelTab({
+  schoolName = '',
   settings,
   classes,
   subjects,
   staffProfiles,
 }: {
+  schoolName?: string;
   settings: SchoolSettings;
   classes: Array<{ id: string; name: string; section: string }>;
   subjects: Array<{ id: string; name: string; code: string }>;
@@ -259,7 +261,7 @@ export function ControlPanelTab({
               <select name="section" className="rounded-lg border border-slate-300 px-3 py-2 text-sm">
                 <option value="Early Years / Montessori">Early Years / Montessori</option>
                 <option value="Primary School (Basic 1–6)">Primary School (Basic 1–6)</option>
-                <option value="Golden Triumphant College">Golden Triumphant College</option>
+                <option value="Secondary College">Secondary College</option>
               </select>
               <Button type="submit">Add Class</Button>
             </form>
@@ -338,11 +340,22 @@ export function ControlPanelTab({
         {step === 'profile' && (
           <Card className="space-y-4">
             <h3 className="font-bold text-lg">Update School Profile &amp; Payment Settings</h3>
+            <p className="text-xs text-slate-600">
+              Update your school identity, vision, mission, contact details, and Paystack subaccount directly — changes go live immediately on your public website and receipts.
+            </p>
             <form
               onSubmit={async (e) => {
                 e.preventDefault();
                 const fd = new FormData(e.currentTarget);
+                const secVal = String(fd.get('secondary_name') ?? '').trim();
                 const res = await updateSchoolSettingsAction({
+                  schoolName: String(fd.get('school_name') ?? ''),
+                  secondaryName: secVal || undefined,
+                  motto: String(fd.get('motto') ?? ''),
+                  tagline: String(fd.get('tagline') ?? ''),
+                  vision: String(fd.get('vision') ?? ''),
+                  mission: String(fd.get('mission') ?? ''),
+                  whatsappNumber: String(fd.get('whatsapp_number') ?? ''),
                   campusAddress: String(fd.get('campus_address') ?? ''),
                   phonePrimary: String(fd.get('phone_primary') ?? ''),
                   contactEmail: String(fd.get('contact_email') ?? ''),
@@ -351,17 +364,42 @@ export function ControlPanelTab({
                   paystackSubaccountCode: String(fd.get('paystack_subaccount_code') ?? ''),
                   bankPaymentInstructions: String(fd.get('bank_payment_instructions') ?? ''),
                 });
-                setFeedback(res.ok ? 'School Profile updated!' : res.error.message);
+                setFeedback(res.ok ? 'School Profile updated and live!' : res.error.message);
               }}
               className="grid gap-3 sm:grid-cols-2"
             >
+              <div className="sm:col-span-2">
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">Primary School Name</label>
+                <input name="school_name" defaultValue={schoolName} placeholder="School Name" className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">Secondary / College Name (optional)</label>
+                <input name="secondary_name" placeholder="e.g., Your School College" className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">School Motto</label>
+                <input name="motto" defaultValue={settings.motto} placeholder="School Motto" className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">Hero Tagline</label>
+                <input name="tagline" defaultValue={settings.tagline} placeholder="Short tagline shown on your website" className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">Vision Statement</label>
+                <textarea name="vision" defaultValue={settings.vision} rows={2} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">Mission Statement</label>
+                <textarea name="mission" defaultValue={settings.mission} rows={2} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+              </div>
               <input name="campus_address" defaultValue={settings.campus_address} placeholder="School Address" className="sm:col-span-2 rounded-lg border border-slate-300 px-3 py-2 text-sm" />
               <input name="phone_primary" defaultValue={settings.phone_primary} placeholder="Contact Phone" className="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+              <input name="whatsapp_number" defaultValue={settings.whatsapp_number} placeholder="WhatsApp Number (+234...)" className="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
               <input name="contact_email" defaultValue={settings.contact_email} placeholder="School Office Email" className="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-              <input name="leadership_email" defaultValue={settings.leadership_email} placeholder="Proprietress Email" className="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-              <input name="school_code" defaultValue={settings.school_code} placeholder="School Code (e.g. GTMS-PAPALANTO)" className="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-              <input name="paystack_subaccount_code" defaultValue={settings.paystack_subaccount_code} placeholder="Paystack Subaccount (ACCT_...)" className="sm:col-span-2 rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-              <textarea name="bank_payment_instructions" defaultValue={settings.bank_payment_instructions} rows={2} className="sm:col-span-2 rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+              <input name="leadership_email" defaultValue={settings.leadership_email} placeholder="Proprietress / Owner Email" className="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+              <input name="school_code" defaultValue={settings.school_code} placeholder="School Code" className="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+              <input name="paystack_subaccount_code" defaultValue={settings.paystack_subaccount_code} placeholder="Paystack Subaccount (ACCT_...)" className="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+              <textarea name="bank_payment_instructions" defaultValue={settings.bank_payment_instructions} rows={2} placeholder="Bank / Payment Instructions" className="sm:col-span-2 rounded-lg border border-slate-300 px-3 py-2 text-sm" />
               <Button type="submit" className="sm:col-span-2">Save Profile</Button>
             </form>
           </Card>

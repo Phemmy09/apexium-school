@@ -5,6 +5,7 @@ import { checkRateLimit } from '@/lib/security/rate-limit';
 import { sanitizePlainText } from '@/lib/security/sanitize';
 import { normalizeNigerianPhone } from '@/lib/format';
 import { writeAuditLog } from '@/lib/security/audit';
+import { enqueueNotification, getSuperAdminAlertEmail } from '@/lib/notifications/outbox';
 
 const staffSignupSchema = z.object({
   school_id: z.string().uuid('Please select a school.'),
@@ -128,6 +129,36 @@ export async function POST(req: NextRequest) {
       { status: 500 }
     );
   }
+
+  await enqueueNotification({
+    schoolId: school.id,
+    channel: 'email',
+    recipient: email,
+    template: 'staff_signup_received',
+    payload: {
+      school_name: school.name,
+      full_name: fullName,
+      role_title: roleTitle,
+    },
+    idempotencyKey: `staff_signup:${created.user.id}:applicant`,
+    sendNow: true,
+  });
+
+  await enqueueNotification({
+    schoolId: school.id,
+    channel: 'email',
+    recipient: getSuperAdminAlertEmail(),
+    template: 'staff_signup_admin_alert',
+    payload: {
+      school_name: school.name,
+      full_name: fullName,
+      email,
+      role_title: roleTitle,
+      requested_role: input.requested_role,
+    },
+    idempotencyKey: `staff_signup:${created.user.id}:super_admin`,
+    sendNow: true,
+  });
 
   await writeAuditLog({
     schoolId: school.id,

@@ -8,6 +8,7 @@ import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { noticeWriteSchema } from '@/lib/validation/schemas';
 import { sanitizePlainText } from '@/lib/security/sanitize';
 import { writeAuditLog } from '@/lib/security/audit';
+import { enqueueNotification } from '@/lib/notifications/outbox';
 import type { ActionResult } from '@/types/database';
 
 export async function createNoticeAction(input: unknown): Promise<ActionResult<{ id: string }>> {
@@ -128,6 +129,13 @@ export async function updateApplicationStatusAction(params: {
 }
 
 export async function updateSchoolSettingsAction(input: {
+  schoolName?: string;
+  secondaryName?: string;
+  motto?: string;
+  tagline?: string;
+  vision?: string;
+  mission?: string;
+  whatsappNumber?: string;
   campusAddress: string;
   phonePrimary: string;
   contactEmail: string;
@@ -142,17 +150,41 @@ export async function updateSchoolSettingsAction(input: {
   }
 
   const { client, schoolId } = await getDbForSchool(staff.schoolId);
+
+  if (input.schoolName !== undefined || input.secondaryName !== undefined) {
+    const schoolUpdate: Record<string, string | null> = {};
+    if (input.schoolName !== undefined && input.schoolName.trim().length >= 3) {
+      schoolUpdate.name = sanitizePlainText(input.schoolName, 160);
+    }
+    if (input.secondaryName !== undefined) {
+      const cleanSec = sanitizePlainText(input.secondaryName, 160);
+      schoolUpdate.secondary_name = cleanSec || null;
+    }
+    if (Object.keys(schoolUpdate).length > 0) {
+      await client.from('schools').update(schoolUpdate).eq('id', schoolId);
+    }
+  }
+
+  const settingsUpdate: Record<string, string> = {
+    campus_address: sanitizePlainText(input.campusAddress, 300),
+    phone_primary: sanitizePlainText(input.phonePrimary, 40),
+    contact_email: sanitizePlainText(input.contactEmail, 160),
+    leadership_email: sanitizePlainText(input.leadershipEmail, 160),
+    school_code: sanitizePlainText(input.schoolCode, 60),
+    paystack_subaccount_code: sanitizePlainText(input.paystackSubaccountCode, 100),
+    bank_payment_instructions: sanitizePlainText(input.bankPaymentInstructions, 1500),
+  };
+  if (input.motto !== undefined) settingsUpdate.motto = sanitizePlainText(input.motto, 160);
+  if (input.tagline !== undefined) settingsUpdate.tagline = sanitizePlainText(input.tagline, 200);
+  if (input.vision !== undefined) settingsUpdate.vision = sanitizePlainText(input.vision, 800);
+  if (input.mission !== undefined) settingsUpdate.mission = sanitizePlainText(input.mission, 800);
+  if (input.whatsappNumber !== undefined) {
+    settingsUpdate.whatsapp_number = sanitizePlainText(input.whatsappNumber, 40);
+  }
+
   const { error } = await client
     .from('school_settings')
-    .update({
-      campus_address: sanitizePlainText(input.campusAddress, 300),
-      phone_primary: sanitizePlainText(input.phonePrimary, 40),
-      contact_email: sanitizePlainText(input.contactEmail, 160),
-      leadership_email: sanitizePlainText(input.leadershipEmail, 160),
-      school_code: sanitizePlainText(input.schoolCode, 60),
-      paystack_subaccount_code: sanitizePlainText(input.paystackSubaccountCode, 100),
-      bank_payment_instructions: sanitizePlainText(input.bankPaymentInstructions, 1500),
-    })
+    .update(settingsUpdate)
     .eq('school_id', schoolId);
 
   if (error) {
@@ -170,6 +202,7 @@ export async function updateSchoolSettingsAction(input: {
   revalidateTag(`school:${schoolId}:settings`, 'max');
   revalidatePath(`/s/${staff.schoolSlug}`, 'layout');
   revalidatePath('/admin');
+  revalidatePath('/');
   return { ok: true, data: { updated: true } };
 }
 
@@ -370,6 +403,32 @@ export async function enrollAdmittedApplicantAction(
     .update({ status: 'admitted' })
     .eq('id', applicationId)
     .eq('school_id', schoolId);
+
+  const parentEmail = String(app.parent_email ?? '').trim().toLowerCase();
+  if (parentEmail) {
+    const { data: schRow } = await client
+      .from('schools')
+      .select('name')
+      .eq('id', schoolId)
+      .maybeSingle();
+
+    await enqueueNotification({
+      schoolId,
+      channel: 'email',
+      recipient: parentEmail,
+      template: 'admission_enrolled',
+      payload: {
+        school_name: String(schRow?.name ?? staff.schoolSlug),
+        school_slug: staff.schoolSlug,
+        student_name: `${String(app.student_first_name)} ${String(app.student_last_name)}`.trim(),
+        admission_number: String(student.admission_number),
+        application_number: String(app.application_number),
+        class_name: String(app.class_applying),
+      },
+      idempotencyKey: `admission_enrolled:${applicationId}:${String(student.admission_number)}`,
+      sendNow: true,
+    });
+  }
 
   await writeAuditLog({
     schoolId,

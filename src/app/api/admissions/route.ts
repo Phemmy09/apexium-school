@@ -129,6 +129,8 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const studentFullName = `${sanitizePlainText(input.student_first_name, 100)} ${sanitizePlainText(input.student_last_name, 100)}`.trim();
+
   await enqueueNotification({
     schoolId,
     channel: 'email',
@@ -136,10 +138,39 @@ export async function POST(req: NextRequest) {
     template: 'admission_received',
     payload: {
       school_name: ctx.school.name,
+      school_slug: ctx.school.slug,
       application_number: inserted.application_number,
+      student_name: studentFullName,
+      section: inserted.section,
+      class_applying: inserted.class_applying,
+      parent_name: sanitizePlainText(input.parent_name, 120),
+      parent_email: input.parent_email.toLowerCase(),
     },
     idempotencyKey: `admission:${inserted.id}:email`,
+    sendNow: true,
   });
+
+  if (ctx.settings.contact_email) {
+    await enqueueNotification({
+      schoolId,
+      channel: 'email',
+      recipient: ctx.settings.contact_email.toLowerCase(),
+      template: 'admission_school_alert',
+      payload: {
+        school_name: ctx.school.name,
+        school_slug: ctx.school.slug,
+        application_number: inserted.application_number,
+        student_name: studentFullName,
+        section: inserted.section,
+        class_applying: inserted.class_applying,
+        parent_name: sanitizePlainText(input.parent_name, 120),
+        parent_email: input.parent_email.toLowerCase(),
+        parent_phone: input.parent_phone,
+      },
+      idempotencyKey: `admission:${inserted.id}:school_alert`,
+      sendNow: true,
+    });
+  }
 
   await writeAuditLog({
     schoolId,

@@ -163,7 +163,8 @@ export function BursaryLedgerTab({
   async function handleRecordCashPayment(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setFeedback('');
-    const fd = new FormData(e.currentTarget);
+    const form = e.currentTarget;
+    const fd = new FormData(form);
     const clientUuid = crypto.randomUUID();
     const invoiceId = String(fd.get('invoice_id') ?? '');
     const amountNaira = Number(fd.get('amount_naira') ?? 0);
@@ -188,7 +189,7 @@ export function BursaryLedgerTab({
       });
       await refreshQueue();
       setFeedback(`Offline mode: Cash payment queued locally (${clientUuid}). Will sync when internet returns.`);
-      e.currentTarget.reset();
+      form.reset();
       return;
     }
 
@@ -209,8 +210,9 @@ export function BursaryLedgerTab({
 
   async function handleRecordExpense(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const form = e.currentTarget;
     setFeedback('');
-    const fd = new FormData(e.currentTarget);
+    const fd = new FormData(form);
     const clientUuid = crypto.randomUUID();
     const payload = {
       category: String(fd.get('category') ?? 'Supplies') as ExpenseRow['category'],
@@ -239,7 +241,7 @@ export function BursaryLedgerTab({
       });
       await refreshQueue();
       setFeedback(`Offline mode: Expense queued locally (${clientUuid}).`);
-      e.currentTarget.reset();
+      form.reset();
       return;
     }
 

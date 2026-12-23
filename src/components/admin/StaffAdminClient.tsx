@@ -618,6 +618,7 @@ export function StaffAdminClient({
 
       {tab === 'control' && (
         <ControlPanelTab
+          schoolName={schoolName}
           settings={settings}
           classes={classes}
           subjects={subjects}

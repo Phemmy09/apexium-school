@@ -24,8 +24,15 @@ const SCRIPT_ID = 'cf-turnstile-script';
 /**
  * Cloudflare Turnstile bot-verification widget for public forms.
  * Renders cleanly when NEXT_PUBLIC_TURNSTILE_SITE_KEY is configured.
+ * Increment `resetKey` after a successful submission to obtain a fresh token.
  */
-export function TurnstileWidget({ onToken }: { onToken: (token: string) => void }) {
+export function TurnstileWidget({
+  onToken,
+  resetKey = 0,
+}: {
+  onToken: (token: string) => void;
+  resetKey?: number;
+}) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const onTokenRef = useRef(onToken);
   useEffect(() => {
@@ -76,7 +83,7 @@ export function TurnstileWidget({ onToken }: { onToken: (token: string) => void 
         }
       }
     };
-  }, []);
+  }, [resetKey]);
 
   if (!process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY) return null;
   return <div ref={containerRef} className="my-2 min-h-[65px]" />;

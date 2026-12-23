@@ -106,12 +106,20 @@ export function StaffLoginCard({
     setSuccessMsg('');
 
     try {
-      const supabase = createSupabaseBrowserClient();
-      const redirectTo = `${window.location.origin}/auth/callback?next=/auth/reset-password`;
-      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo });
-      if (error) throw new Error(error.message);
+      const res = await fetch('/api/auth/forgot-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: email.trim() }),
+      });
+      const json = (await res.json()) as {
+        ok: boolean;
+        error?: { message: string };
+      };
+      if (!res.ok || !json.ok) {
+        throw new Error(json.error?.message || 'Unable to send reset email.');
+      }
       setSuccessMsg(
-        'Password reset link sent! Check your email inbox (and spam folder) to set a new password.'
+        'If an account matches that email, a branded password reset link has been sent from noreply@apexium.com.ng. Check your inbox and spam folder.'
       );
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Unable to send reset email.');

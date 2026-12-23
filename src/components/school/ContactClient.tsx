@@ -10,14 +10,16 @@ export function ContactClient({ schoolSlug }: { schoolSlug: string }) {
   const [statusMsg, setStatusMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileKey, setTurnstileKey] = useState(0);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const form = e.currentTarget;
     setSending(true);
     setStatusMsg('');
     setErrorMsg('');
 
-    const fd = new FormData(e.currentTarget);
+    const fd = new FormData(form);
     try {
       const res = await fetch('/api/contact', {
         method: 'POST',
@@ -37,8 +39,10 @@ export function ContactClient({ schoolSlug }: { schoolSlug: string }) {
       if (!res.ok || !json.ok) {
         throw new Error(json.error?.message || 'Unable to send message.');
       }
-      setStatusMsg('Message received! Our school office will respond shortly.');
-      e.currentTarget.reset();
+      setStatusMsg('Message received! A confirmation email has been sent to you and our school office will respond shortly.');
+      form.reset();
+      setTurnstileToken('');
+      setTurnstileKey((k) => k + 1);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Failed to send.');
     } finally {
@@ -72,7 +76,7 @@ export function ContactClient({ schoolSlug }: { schoolSlug: string }) {
           <textarea name="message" rows={4} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" required />
         </div>
         <div className="sm:col-span-2">
-          <TurnstileWidget onToken={setTurnstileToken} />
+          <TurnstileWidget onToken={setTurnstileToken} resetKey={turnstileKey} />
         </div>
         {statusMsg && (
           <div className="sm:col-span-2 rounded-lg bg-emerald-50 border border-emerald-200 p-3 text-sm text-emerald-800">
