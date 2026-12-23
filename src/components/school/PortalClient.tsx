@@ -82,6 +82,14 @@ export function PortalClient({
     student: { admission_number: string; full_name: string; class_name: string; arm_name: string; section: string };
     scores: Array<{ subject: string; ca1: number; ca2: number; exam: number; total: number; grade: string; remark: string }>;
     average: number;
+    traits?: {
+      punctuality: number;
+      neatness: number;
+      leadership: number;
+      handwriting: number;
+      sports: number;
+      conduct: number;
+    };
     comments: { next_term_bill: string; class_teacher: string; principal: string };
   } | null>(null);
 
@@ -308,6 +316,22 @@ export function PortalClient({
                 </tbody>
               </table>
             </div>
+
+            {reportCard.traits && (
+              <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3 space-y-2">
+                <strong className="text-xs uppercase tracking-wider text-slate-700 block">
+                  Psychomotor &amp; Affective Domain Ratings (1–5)
+                </strong>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
+                  {Object.entries(reportCard.traits).map(([label, score]) => (
+                    <div key={label} className="flex items-center justify-between rounded bg-white border border-slate-200 px-2.5 py-1.5">
+                      <span className="capitalize text-slate-600">{label}</span>
+                      <span className="font-bold text-amber-700">{score}/5</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <div className="grid gap-3 sm:grid-cols-3 text-xs">
               <div className="rounded-lg bg-slate-50 p-3"><strong>Next Term Bill:</strong><p className="mt-1 text-slate-700">{reportCard.comments.next_term_bill}</p></div>

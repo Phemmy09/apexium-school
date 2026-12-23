@@ -949,3 +949,271 @@ export async function bulkMarkStudentAttendanceAction(
   revalidatePath('/admin');
   return { ok: true, data: { savedCount, notifiedCount } };
 }
+
+export async function registerAuthorizedPickupAction(input: {
+  student_id: string;
+  guardian_name: string;
+  relationship: string;
+  phone: string;
+}): Promise<ActionResult<{ id: string; pickup_pin: string }>> {
+  const staff = await getStaffContext();
+  if (!staff || !['owner', 'editor'].includes(staff.role)) {
+    return { ok: false, error: { code: 'FORBIDDEN', message: 'Staff access required.' } };
+  }
+
+  const { client, schoolId } = await getDbForSchool(staff.schoolId);
+  const pin = String(crypto.randomInt(100000, 999999));
+
+  const { data, error } = await client
+    .from('authorized_pickups')
+    .insert({
+      school_id: schoolId,
+      student_id: input.student_id,
+      guardian_name: sanitizePlainText(input.guardian_name, 140),
+      relationship: sanitizePlainText(input.relationship || 'Parent', 60),
+      phone: normalizeNigerianPhone(input.phone || ''),
+      pickup_pin: pin,
+      is_active: true,
+    })
+    .select('id, pickup_pin')
+    .single();
+
+  if (error || !data) {
+    return { ok: false, error: { code: 'DB_ERROR', message: 'Could not register pickup pass.' } };
+  }
+
+  revalidatePath('/admin');
+  return { ok: true, data: { id: String(data.id), pickup_pin: String(data.pickup_pin) } };
+}
+
+const TRANSIT_LABELS: Record<string, string> = {
+  boarded_morning: 'Boarded Morning Bus',
+  arrived_school: 'Arrived at School',
+  boarded_afternoon: 'Boarded Afternoon Bus',
+  dropped_off: 'Dropped Off at Home Stop',
+  pickup_verified: 'Released to Authorized Guardian',
+};
+
+export async function verifyPickupOrBusEventAction(input: {
+  student_id: string;
+  event_type: 'boarded_morning' | 'arrived_school' | 'boarded_afternoon' | 'dropped_off' | 'pickup_verified';
+  bus_route?: string;
+  pickup_pin?: string;
+}): Promise<ActionResult<{ verified: boolean; pickup_person?: string; parent_notified: boolean }>> {
+  const staff = await getStaffContext();
+  if (!staff || !['owner', 'editor'].includes(staff.role)) {
+    return { ok: false, error: { code: 'FORBIDDEN', message: 'Staff access required.' } };
+  }
+
+  const { client, schoolId } = await getDbForSchool(staff.schoolId);
+  const { data: student } = await client
+    .from('students')
+    .select('id, first_name, last_name, class_name, guardian_email')
+    .eq('id', input.student_id)
+    .eq('school_id', schoolId)
+    .is('deleted_at', null)
+    .maybeSingle();
+
+  if (!student) {
+    return { ok: false, error: { code: 'NOT_FOUND', message: 'Student not found.' } };
+  }
+
+  let pickupPerson = '';
+  if (input.event_type === 'pickup_verified') {
+    const cleanPin = (input.pickup_pin ?? '').trim();
+    if (!cleanPin) {
+      return { ok: false, error: { code: 'PIN_REQUIRED', message: 'Enter the 6-digit Authorized Pick-Up PIN.' } };
+    }
+    const { data: pass } = await client
+      .from('authorized_pickups')
+      .select('id, guardian_name, relationship')
+      .eq('school_id', schoolId)
+      .eq('student_id', student.id)
+      .eq('pickup_pin', cleanPin)
+      .eq('is_active', true)
+      .maybeSingle();
+
+    if (!pass) {
+      return {
+        ok: false,
+        error: {
+          code: 'INVALID_PIN',
+          message: 'INVALID PICK-UP PIN — Do NOT release this child until verified with the parent!',
+        },
+      };
+    }
+    pickupPerson = `${String(pass.guardian_name)} (${String(pass.relationship)})`;
+  }
+
+  const studentName = `${String(student.first_name)} ${String(student.last_name)}`.trim();
+  const routeLabel = sanitizePlainText(input.bus_route || 'School Gate', 80);
+
+  const { error } = await client.from('bus_transit_logs').insert({
+    school_id: schoolId,
+    student_id: student.id,
+    student_name: studentName,
+    class_name: String(student.class_name),
+    bus_route: routeLabel,
+    event_type: input.event_type,
+    pickup_person_name: pickupPerson,
+    verified_by_name: staff.role === 'owner' ? 'School Owner' : 'Duty Staff',
+  });
+
+  if (error) {
+    return { ok: false, error: { code: 'DB_ERROR', message: 'Could not log safety event.' } };
+  }
+
+  let parentNotified = false;
+  const gEmail = String(student.guardian_email ?? '').trim().toLowerCase();
+  if (gEmail) {
+    const { data: schRow } = await client.from('schools').select('name').eq('id', schoolId).maybeSingle();
+    const { timeLabel } = getLagosDateAndStatus('08:00');
+    await enqueueNotification({
+      schoolId,
+      channel: 'email',
+      recipient: gEmail,
+      template: 'bus_transit_alert',
+      payload: {
+        school_name: String(schRow?.name ?? staff.schoolSlug),
+        school_slug: staff.schoolSlug,
+        student_name: studentName,
+        class_name: String(student.class_name),
+        bus_route: routeLabel,
+        event_label: TRANSIT_LABELS[input.event_type] ?? input.event_type,
+        event_time: timeLabel,
+        pickup_person: pickupPerson,
+      },
+      idempotencyKey: `transit:${student.id}:${input.event_type}:${Date.now()}`,
+      sendNow: true,
+    });
+    parentNotified = true;
+  }
+
+  revalidatePath('/admin');
+  return { ok: true, data: { verified: true, pickup_person: pickupPerson, parent_notified: parentNotified } };
+}
+
+export async function sendFeeRemindersAction(): Promise<ActionResult<{ sent: number }>> {
+  const staff = await getStaffContext();
+  if (!staff || !['owner', 'bursar'].includes(staff.role)) {
+    return { ok: false, error: { code: 'FORBIDDEN', message: 'Owner or Bursar role required.' } };
+  }
+
+  const { client, schoolId } = await getDbForSchool(staff.schoolId);
+  const { data: invoices } = await client
+    .from('invoices')
+    .select('id, student_id, invoice_number, balance_kobo, due_date')
+    .eq('school_id', schoolId)
+    .in('status', ['issued', 'partially_paid'])
+    .gt('balance_kobo', 0)
+    .limit(100);
+
+  if (!invoices || invoices.length === 0) {
+    return { ok: true, data: { sent: 0 } };
+  }
+
+  const { data: schRow } = await client.from('schools').select('name').eq('id', schoolId).maybeSingle();
+  const schoolName = String(schRow?.name ?? staff.schoolSlug);
+  const dateStamp = new Date().toISOString().slice(0, 10);
+  let sent = 0;
+
+  for (const inv of invoices) {
+    const { data: stu } = await client
+      .from('students')
+      .select('first_name, last_name, guardian_email')
+      .eq('id', inv.student_id)
+      .eq('school_id', schoolId)
+      .maybeSingle();
+
+    const email = String(stu?.guardian_email ?? '').trim().toLowerCase();
+    if (!email) continue;
+
+    const { data: dva } = await client
+      .from('student_virtual_accounts')
+      .select('bank_name, account_number, account_name')
+      .eq('school_id', schoolId)
+      .eq('student_id', inv.student_id)
+      .maybeSingle();
+
+    const balNaira = Number(inv.balance_kobo ?? 0) / 100;
+    const balanceFormatted = `₦${balNaira.toLocaleString('en-NG', { minimumFractionDigits: 2 })}`;
+
+    await enqueueNotification({
+      schoolId,
+      channel: 'email',
+      recipient: email,
+      template: 'fee_reminder',
+      payload: {
+        school_name: schoolName,
+        school_slug: staff.schoolSlug,
+        student_name: `${String(stu?.first_name ?? '')} ${String(stu?.last_name ?? '')}`.trim() || 'Student',
+        invoice_number: String(inv.invoice_number ?? ''),
+        balance_formatted: balanceFormatted,
+        due_date: String(inv.due_date ?? ''),
+        dva_bank: String(dva?.bank_name ?? ''),
+        dva_account: String(dva?.account_number ?? ''),
+        dva_name: String(dva?.account_name ?? ''),
+      },
+      idempotencyKey: `fee_reminder:${inv.id}:${dateStamp}`,
+      sendNow: true,
+    });
+    sent += 1;
+  }
+
+  return { ok: true, data: { sent } };
+}
+
+export async function saveStudentTraitsAction(input: {
+  student_id: string;
+  term_id?: string | null;
+  punctuality: number;
+  neatness: number;
+  leadership: number;
+  handwriting: number;
+  sports: number;
+  conduct: number;
+}): Promise<ActionResult<{ saved: boolean }>> {
+  const staff = await getStaffContext();
+  if (!staff || !['owner', 'editor'].includes(staff.role)) {
+    return { ok: false, error: { code: 'FORBIDDEN', message: 'Staff access required.' } };
+  }
+
+  const clamp = (n: number) => Math.max(1, Math.min(5, Math.round(Number(n) || 4)));
+  const { client, schoolId } = await getDbForSchool(staff.schoolId);
+
+  let termId = input.term_id || null;
+  if (!termId) {
+    const { data: currTerm } = await client
+      .from('terms')
+      .select('id')
+      .eq('school_id', schoolId)
+      .eq('is_current', true)
+      .maybeSingle();
+    termId = currTerm?.id ? String(currTerm.id) : null;
+  }
+
+  const payload = {
+    school_id: schoolId,
+    student_id: input.student_id,
+    term_id: termId,
+    punctuality: clamp(input.punctuality),
+    neatness: clamp(input.neatness),
+    leadership: clamp(input.leadership),
+    handwriting: clamp(input.handwriting),
+    sports: clamp(input.sports),
+    conduct: clamp(input.conduct),
+    updated_at: new Date().toISOString(),
+  };
+
+  const { error } = await client
+    .from('student_term_traits')
+    .upsert(payload, { onConflict: 'school_id,student_id,term_id' });
+
+  if (error) {
+    return { ok: false, error: { code: 'DB_ERROR', message: 'Could not save psychomotor/affective ratings.' } };
+  }
+
+  revalidatePath('/admin');
+  revalidatePath(`/s/${staff.schoolSlug}/portal`);
+  return { ok: true, data: { saved: true } };
+}

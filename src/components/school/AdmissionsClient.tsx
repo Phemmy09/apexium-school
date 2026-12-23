@@ -58,6 +58,13 @@ export function AdmissionsClient({
   } | null>(null);
   const [lookupError, setLookupError] = useState('');
 
+  // Campus Tour Booking state
+  const [tourBusy, setTourBusy] = useState(false);
+  const [tourMsg, setTourMsg] = useState('');
+  const [tourError, setTourError] = useState('');
+  const [tourTurnstileToken, setTourTurnstileToken] = useState('');
+  const [tourTurnstileKey, setTourTurnstileKey] = useState(0);
+
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = e.currentTarget;
@@ -358,11 +365,95 @@ export function AdmissionsClient({
               <div>
                 Status: <Badge variant="gold">{lookupResult.status.replace(/_/g, ' ')}</Badge>
               </div>
+              {lookupResult.status === 'admitted' && (
+                <a
+                  href={`/s/${schoolSlug}/admissions/letter/${encodeURIComponent(lookupResult.application_number)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-2 inline-block rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-600"
+                >
+                  View / Print Official Offer Letter →
+                </a>
+              )}
               {lookupResult.staff_notes && (
                 <p className="text-xs text-slate-700 pt-1">Note: {lookupResult.staff_notes}</p>
               )}
             </div>
           )}
+        </Card>
+
+        <Card>
+          <Badge variant="gold">Visit Us</Badge>
+          <h3 className="font-bold text-lg mt-2 mb-1">Book a Campus Tour</h3>
+          <p className="text-xs text-slate-600 mb-4">
+            Schedule a guided visit to meet our educators and inspect our classrooms before enrolling.
+          </p>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const form = e.currentTarget;
+              setTourBusy(true);
+              setTourMsg('');
+              setTourError('');
+              const fd = new FormData(form);
+              try {
+                const res = await fetch('/api/admissions/tour', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    school_slug: schoolSlug,
+                    parent_name: String(fd.get('parent_name') ?? ''),
+                    parent_email: String(fd.get('parent_email') ?? ''),
+                    parent_phone: String(fd.get('parent_phone') ?? ''),
+                    preferred_date: String(fd.get('preferred_date') ?? ''),
+                    preferred_time: String(fd.get('preferred_time') ?? '10:00 AM'),
+                    section_interest: String(fd.get('section_interest') ?? ''),
+                    notes: String(fd.get('notes') ?? ''),
+                    turnstile_token: tourTurnstileToken,
+                  }),
+                });
+                const json = (await res.json()) as { ok: boolean; error?: { message: string } };
+                if (!res.ok || !json.ok) {
+                  throw new Error(json.error?.message || 'Unable to book tour.');
+                }
+                form.reset();
+                setTourTurnstileToken('');
+                setTourTurnstileKey((k) => k + 1);
+                setTourMsg('Campus tour booked! Confirmation emailed to you.');
+              } catch (err) {
+                setTourError(err instanceof Error ? err.message : 'Booking failed.');
+              } finally {
+                setTourBusy(false);
+              }
+            }}
+            className="space-y-3"
+          >
+            <input name="parent_name" placeholder="Your Full Name *" className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" required />
+            <input type="email" name="parent_email" placeholder="Your Email *" className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" required />
+            <input name="parent_phone" placeholder="Phone Number *" className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" required />
+            <div className="grid grid-cols-2 gap-2">
+              <input type="date" name="preferred_date" className="rounded-lg border border-slate-300 px-2.5 py-2 text-xs" required />
+              <select name="preferred_time" defaultValue="10:00 AM" className="rounded-lg border border-slate-300 px-2.5 py-2 text-xs">
+                <option value="09:00 AM">09:00 AM</option>
+                <option value="10:00 AM">10:00 AM</option>
+                <option value="12:00 PM">12:00 PM</option>
+                <option value="02:00 PM">02:00 PM</option>
+              </select>
+            </div>
+            <select name="section_interest" className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+              <option value="">Section of Interest (Optional)</option>
+              {programs.map((p) => (
+                <option key={p.slug} value={p.title}>{p.title}</option>
+              ))}
+            </select>
+            <textarea name="notes" rows={2} placeholder="Any questions? (Optional)" className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs" />
+            <TurnstileWidget onToken={setTourTurnstileToken} resetKey={tourTurnstileKey} />
+            {tourMsg && <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-2.5 text-xs text-emerald-900">{tourMsg}</div>}
+            {tourError && <div className="rounded-lg bg-red-50 border border-red-200 p-2.5 text-xs text-red-700">{tourError}</div>}
+            <Button type="submit" disabled={tourBusy} className="w-full">
+              {tourBusy ? 'Scheduling...' : 'Schedule Campus Tour'}
+            </Button>
+          </form>
         </Card>
       </div>
     </div>

@@ -451,6 +451,135 @@ function renderTemplate(template: string, payload: Record<string, unknown>): Ren
         ctaUrl: portalUrl,
       };
     }
+    case 'bus_transit_alert': {
+      const studentName = String(payload.student_name ?? 'Your ward');
+      const className = String(payload.class_name ?? '');
+      const busRoute = String(payload.bus_route ?? 'School Gate');
+      const eventLabel = String(payload.event_label ?? 'Transit Update');
+      const eventTime = String(payload.event_time ?? '');
+      const pickupPerson = String(payload.pickup_person ?? '').trim();
+      const portalUrl = schoolSlug ? `${siteUrl}/s/${schoolSlug}/portal` : siteUrl;
+      return {
+        fromName: schoolName,
+        subject: `Safety Update: ${studentName} — ${eventLabel} (${eventTime})`,
+        heading: 'Verified Pick-Up & Bus Safety Update',
+        html: `
+          <p>Dear Parent/Guardian,</p>
+          <p>Here is a live safety update for <strong>${escapeHtml(studentName)}</strong>${className ? ` (${escapeHtml(className)})` : ''} at <strong>${escapeHtml(schoolName)}</strong>:</p>
+          <table width="100%" cellpadding="10" cellspacing="0" style="background:#EFF6FF;border:1px solid #93C5FD;border-radius:10px;margin:16px 0;font-size:13px;">
+            <tr><td><strong>Event:</strong></td><td style="font-weight:700;">${escapeHtml(eventLabel)}</td></tr>
+            <tr><td><strong>Route / Gate:</strong></td><td>${escapeHtml(busRoute)}</td></tr>
+            ${pickupPerson ? `<tr><td><strong>Released To:</strong></td><td>${escapeHtml(pickupPerson)} (PIN Verified)</td></tr>` : ''}
+            <tr><td><strong>Time (WAT):</strong></td><td>${escapeHtml(eventTime)}</td></tr>
+          </table>
+        `,
+        text: `Safety Update for ${studentName} at ${schoolName}: ${eventLabel} at ${busRoute} (${eventTime})${pickupPerson ? `. Released to: ${pickupPerson} (PIN Verified)` : ''}.`,
+        ctaLabel: 'Open School Portal',
+        ctaUrl: portalUrl,
+      };
+    }
+    case 'fee_reminder': {
+      const studentName = String(payload.student_name ?? 'Student');
+      const invoiceNo = String(payload.invoice_number ?? '');
+      const balanceFormatted = String(payload.balance_formatted ?? '');
+      const dueDate = String(payload.due_date ?? '');
+      const dvaBank = String(payload.dva_bank ?? '').trim();
+      const dvaAccount = String(payload.dva_account ?? '').trim();
+      const dvaName = String(payload.dva_name ?? '').trim();
+      const portalUrl = schoolSlug ? `${siteUrl}/s/${schoolSlug}/portal` : siteUrl;
+      return {
+        fromName: schoolName,
+        subject: `School Fee Reminder: ${balanceFormatted} Due — ${studentName}`,
+        heading: 'Friendly School Fee Balance Reminder',
+        html: `
+          <p>Dear Parent/Guardian,</p>
+          <p>This is a reminder of the outstanding school fee balance for <strong>${escapeHtml(studentName)}</strong> at <strong>${escapeHtml(schoolName)}</strong>.</p>
+          <table width="100%" cellpadding="10" cellspacing="0" style="background:#FFFBEB;border:1px solid #FCD34D;border-radius:10px;margin:16px 0;font-size:13px;">
+            ${invoiceNo ? `<tr><td><strong>Invoice No:</strong></td><td style="font-family:monospace;">${escapeHtml(invoiceNo)}</td></tr>` : ''}
+            <tr><td><strong>Balance Due:</strong></td><td style="font-weight:700;color:#92400E;">${escapeHtml(balanceFormatted)}</td></tr>
+            ${dueDate ? `<tr><td><strong>Due Date:</strong></td><td>${escapeHtml(dueDate)}</td></tr>` : ''}
+            ${dvaAccount ? `<tr><td><strong>Dedicated Transfer Account:</strong></td><td><strong>${escapeHtml(dvaAccount)}</strong> — ${escapeHtml(dvaBank)}${dvaName ? ` (${escapeHtml(dvaName)})` : ''}</td></tr>` : ''}
+          </table>
+          <p>${dvaAccount ? 'Transfer directly to the student virtual account above or pay online via the School Portal for instant receipt confirmation.' : 'Please pay securely online via the School Portal to receive your official stamped receipt instantly.'}</p>
+        `,
+        text: `Fee reminder for ${studentName} (${schoolName}). Invoice: ${invoiceNo}. Balance due: ${balanceFormatted}${dueDate ? ` (Due: ${dueDate})` : ''}.${dvaAccount ? ` Transfer to: ${dvaBank} ${dvaAccount} (${dvaName}).` : ''} Pay online: ${portalUrl}`,
+        ctaLabel: 'Pay School Fees Online',
+        ctaUrl: portalUrl,
+      };
+    }
+    case 'campus_tour_booked': {
+      const parentName = String(payload.parent_name ?? 'Parent/Guardian');
+      const preferredDate = String(payload.preferred_date ?? '');
+      const preferredTime = String(payload.preferred_time ?? '');
+      const sectionInterest = String(payload.section_interest ?? '');
+      const admissionsUrl = schoolSlug ? `${siteUrl}/s/${schoolSlug}/admissions` : siteUrl;
+      return {
+        fromName: schoolName,
+        subject: `Campus Tour Confirmed (${preferredDate}) — ${schoolName}`,
+        heading: 'Your Campus Tour Is Scheduled!',
+        html: `
+          <p>Dear ${escapeHtml(parentName)},</p>
+          <p>We look forward to welcoming you to <strong>${escapeHtml(schoolName)}</strong>!</p>
+          <table width="100%" cellpadding="10" cellspacing="0" style="background:#ECFDF5;border:1px solid #6EE7B7;border-radius:10px;margin:16px 0;font-size:13px;">
+            <tr><td><strong>Date:</strong></td><td>${escapeHtml(preferredDate)}</td></tr>
+            <tr><td><strong>Time:</strong></td><td>${escapeHtml(preferredTime)}</td></tr>
+            ${sectionInterest ? `<tr><td><strong>Section of Interest:</strong></td><td>${escapeHtml(sectionInterest)}</td></tr>` : ''}
+          </table>
+        `,
+        text: `Dear ${parentName},\n\nYour campus tour at ${schoolName} is scheduled for ${preferredDate} at ${preferredTime}${sectionInterest ? ` (${sectionInterest})` : ''}.`,
+        ctaLabel: 'View Admissions Page',
+        ctaUrl: admissionsUrl,
+      };
+    }
+    case 'campus_tour_school_alert': {
+      const parentName = String(payload.parent_name ?? '');
+      const parentEmail = String(payload.parent_email ?? '');
+      const parentPhone = String(payload.parent_phone ?? '');
+      const preferredDate = String(payload.preferred_date ?? '');
+      const preferredTime = String(payload.preferred_time ?? '');
+      const sectionInterest = String(payload.section_interest ?? '');
+      const notes = String(payload.notes ?? '');
+      return {
+        fromName: schoolName,
+        subject: `New Campus Tour Booking: ${parentName} (${preferredDate})`,
+        heading: 'New Campus Tour Scheduled',
+        html: `
+          <p>A prospective parent booked a campus visit for <strong>${escapeHtml(schoolName)}</strong>:</p>
+          <ul style="padding-left:18px;">
+            <li><strong>Parent:</strong> ${escapeHtml(parentName)} (${escapeHtml(parentPhone)})</li>
+            <li><strong>Email:</strong> ${escapeHtml(parentEmail)}</li>
+            <li><strong>Preferred Date &amp; Time:</strong> ${escapeHtml(preferredDate)} at ${escapeHtml(preferredTime)}</li>
+            ${sectionInterest ? `<li><strong>Section:</strong> ${escapeHtml(sectionInterest)}</li>` : ''}
+            ${notes ? `<li><strong>Notes:</strong> ${escapeHtml(notes)}</li>` : ''}
+          </ul>
+        `,
+        text: `New campus tour booking: ${parentName}, ${parentPhone}, ${parentEmail}, ${preferredDate} at ${preferredTime}. Section: ${sectionInterest}. ${notes}`,
+        ctaLabel: 'Open Admissions CRM',
+        ctaUrl: `${siteUrl}/admin`,
+      };
+    }
+    case 'admission_offer_letter': {
+      const appNo = String(payload.application_number ?? '');
+      const studentName = String(payload.student_name ?? 'Applicant');
+      const classApplying = String(payload.class_applying ?? '');
+      const parentName = String(payload.parent_name ?? 'Parent/Guardian');
+      const letterUrl = schoolSlug
+        ? `${siteUrl}/s/${schoolSlug}/admissions/letter/${encodeURIComponent(appNo)}`
+        : siteUrl;
+      return {
+        fromName: schoolName,
+        subject: `Congratulations! Admission Offer Letter — ${studentName} (${appNo})`,
+        heading: 'Official Offer of Admission',
+        html: `
+          <p>Dear ${escapeHtml(parentName)},</p>
+          <p>We are delighted to inform you that <strong>${escapeHtml(studentName)}</strong> has been offered admission into <strong>${escapeHtml(classApplying)}</strong> at <strong>${escapeHtml(schoolName)}</strong>.</p>
+          <p>Click the button below to view, print, or save your official stamped Admission Offer Letter (PDF):</p>
+        `,
+        text: `Congratulations ${parentName}! ${studentName} has been offered admission into ${classApplying} at ${schoolName} (Ref: ${appNo}). View/Print Offer Letter: ${letterUrl}`,
+        ctaLabel: 'View & Print Offer Letter',
+        ctaUrl: letterUrl,
+      };
+    }
     default:
       return {
         fromName: schoolName,

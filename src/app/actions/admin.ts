@@ -479,3 +479,74 @@ export async function setSchoolLifecycleStatusAction(
 
   return { ok: true, data: { updated: true } };
 }
+
+export async function sendOfferLetterEmailAction(
+  applicationId: string
+): Promise<ActionResult<{ sent: boolean }>> {
+  const staff = await getStaffContext();
+  if (!staff || (staff.role !== 'owner' && staff.role !== 'editor')) {
+    return { ok: false, error: { code: 'FORBIDDEN', message: 'Owner or Editor role required.' } };
+  }
+
+  const { client, schoolId } = await getDbForSchool(staff.schoolId);
+  const { data: app } = await client
+    .from('admission_applications')
+    .select('id, application_number, student_first_name, student_last_name, class_applying, parent_name, parent_email, status')
+    .eq('id', applicationId)
+    .eq('school_id', schoolId)
+    .is('deleted_at', null)
+    .maybeSingle();
+
+  if (!app || app.status !== 'admitted') {
+    return { ok: false, error: { code: 'NOT_ADMITTED', message: 'Mark the applicant as Admitted before sending an Offer Letter.' } };
+  }
+
+  const parentEmail = String(app.parent_email ?? '').trim().toLowerCase();
+  if (!parentEmail) {
+    return { ok: false, error: { code: 'NO_EMAIL', message: 'Applicant has no parent email on file.' } };
+  }
+
+  const { data: schRow } = await client.from('schools').select('name').eq('id', schoolId).maybeSingle();
+  await enqueueNotification({
+    schoolId,
+    channel: 'email',
+    recipient: parentEmail,
+    template: 'admission_offer_letter',
+    payload: {
+      school_name: String(schRow?.name ?? staff.schoolSlug),
+      school_slug: staff.schoolSlug,
+      application_number: String(app.application_number),
+      student_name: `${String(app.student_first_name)} ${String(app.student_last_name)}`.trim(),
+      class_applying: String(app.class_applying),
+      parent_name: String(app.parent_name ?? 'Parent/Guardian'),
+    },
+    idempotencyKey: `offer_letter:${applicationId}:${Date.now()}`,
+    sendNow: true,
+  });
+
+  return { ok: true, data: { sent: true } };
+}
+
+export async function updateCampusTourStatusAction(
+  tourId: string,
+  status: 'scheduled' | 'completed' | 'cancelled'
+): Promise<ActionResult<{ updated: boolean }>> {
+  const staff = await getStaffContext();
+  if (!staff || (staff.role !== 'owner' && staff.role !== 'editor')) {
+    return { ok: false, error: { code: 'FORBIDDEN', message: 'Owner or Editor role required.' } };
+  }
+
+  const { client, schoolId } = await getDbForSchool(staff.schoolId);
+  const { error } = await client
+    .from('campus_tours')
+    .update({ status })
+    .eq('id', tourId)
+    .eq('school_id', schoolId);
+
+  if (error) {
+    return { ok: false, error: { code: 'DB_ERROR', message: 'Could not update tour status.' } };
+  }
+
+  revalidatePath('/admin');
+  return { ok: true, data: { updated: true } };
+}

@@ -11,6 +11,8 @@ import {
   softDeleteGalleryItemAction,
   resolveContactMessageAction,
   enrollAdmittedApplicantAction,
+  sendOfferLetterEmailAction,
+  updateCampusTourStatusAction,
 } from '@/app/actions/admin';
 import { getPublicAssetUrl } from '@/lib/tenant/assets';
 import { formatLagosDate } from '@/lib/format';
@@ -18,6 +20,7 @@ import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ChangePasswordModal } from '@/components/auth/ChangePasswordModal';
+import { PwaInstallPrompt } from '@/components/pwa/PwaInstallPrompt';
 import { SchoolPortalTab, type ClassSpec } from '@/components/admin/SchoolPortalTab';
 import { ResultsAndCbtTab } from '@/components/admin/ResultsAndCbtTab';
 import {
@@ -26,7 +29,20 @@ import {
   type ClassroomView,
   type StaffProfileView,
 } from '@/components/admin/AttendanceReportsTab';
+import {
+  PickupAndBusPanel,
+  type AuthorizedPickupView,
+  type BusTransitLogView,
+} from '@/components/admin/PickupAndBusPanel';
 import { BursaryLedgerTab } from '@/components/admin/BursaryLedgerTab';
+import {
+  VirtualAccountsPanel,
+  type VirtualAccountView,
+} from '@/components/admin/VirtualAccountsPanel';
+import {
+  BroadsheetAndTraitsPanel,
+  type ScoreMatrixRow,
+} from '@/components/admin/BroadsheetAndTraitsPanel';
 import { AiAssistantTab, ControlPanelTab } from '@/components/admin/AiAndControlPanelTab';
 import type { Notice, SchoolRole, SchoolSettings } from '@/types/database';
 import type {
@@ -107,6 +123,11 @@ export function StaffAdminClient({
   applications,
   galleryItems,
   contactMessages,
+  authorizedPickups = [],
+  busLogs = [],
+  virtualAccounts = [],
+  allScores = [],
+  campusTours = [],
 }: {
   schoolId: string;
   schoolSlug: string;
@@ -143,6 +164,21 @@ export function StaffAdminClient({
   applications: ApplicationRow[];
   galleryItems: GalleryItemRow[];
   contactMessages: ContactMessageRow[];
+  authorizedPickups?: AuthorizedPickupView[];
+  busLogs?: BusTransitLogView[];
+  virtualAccounts?: VirtualAccountView[];
+  allScores?: ScoreMatrixRow[];
+  campusTours?: Array<{
+    id: string;
+    parent_name: string;
+    parent_email: string;
+    parent_phone: string;
+    preferred_date: string;
+    preferred_time: string;
+    section_interest: string;
+    notes: string;
+    status: string;
+  }>;
 }) {
   const [tab, setTab] = useState<
     'portal' | 'results' | 'cbt' | 'attendance' | 'bursary' | 'ai' | 'website' | 'control'
@@ -258,19 +294,27 @@ export function StaffAdminClient({
       )}
 
       {tab === 'results' && (
-        <ResultsAndCbtTab
-          mode="results"
-          schoolSlug={schoolSlug}
-          students={students}
-          subjects={subjects}
-          classes={classes}
-          terms={terms}
-          autoComments={autoComments}
-          pins={pins}
-          useResultPins={Boolean(settings.use_result_pins)}
-          cbtAssessments={cbtAssessments}
-          elearningLessons={elearningLessons}
-        />
+        <div className="space-y-8">
+          <ResultsAndCbtTab
+            mode="results"
+            schoolSlug={schoolSlug}
+            students={students}
+            subjects={subjects}
+            classes={classes}
+            terms={terms}
+            autoComments={autoComments}
+            pins={pins}
+            useResultPins={Boolean(settings.use_result_pins)}
+            cbtAssessments={cbtAssessments}
+            elearningLessons={elearningLessons}
+          />
+          <BroadsheetAndTraitsPanel
+            schoolName={schoolName}
+            students={students}
+            subjects={subjects}
+            allScores={allScores}
+          />
+        </div>
       )}
 
       {tab === 'cbt' && (
@@ -290,32 +334,45 @@ export function StaffAdminClient({
       )}
 
       {tab === 'attendance' && (
-        <AttendanceReportsTab
-          schoolName={schoolName}
-          schoolSlug={schoolSlug}
-          settings={settings}
-          staffProfiles={staffProfiles}
-          students={students}
-          classrooms={classrooms}
-          attendanceLogs={attendanceLogs}
-        />
+        <div className="space-y-8">
+          <AttendanceReportsTab
+            schoolName={schoolName}
+            schoolSlug={schoolSlug}
+            settings={settings}
+            staffProfiles={staffProfiles}
+            students={students}
+            classrooms={classrooms}
+            attendanceLogs={attendanceLogs}
+          />
+          <PickupAndBusPanel
+            students={students}
+            pickups={authorizedPickups}
+            logs={busLogs}
+          />
+        </div>
       )}
 
       {tab === 'bursary' && (
-        <BursaryLedgerTab
-          schoolId={schoolId}
-          schoolSlug={schoolSlug}
-          settings={settings}
-          summary={bursarySummary}
-          terms={terms}
-          classes={classes}
-          feeStructures={feeStructures}
-          invoices={invoices}
-          payments={payments}
-          expenses={expenses}
-          requisitions={requisitions}
-          inventory={inventory}
-        />
+        <div className="space-y-8">
+          <VirtualAccountsPanel
+            students={students}
+            virtualAccounts={virtualAccounts}
+          />
+          <BursaryLedgerTab
+            schoolId={schoolId}
+            schoolSlug={schoolSlug}
+            settings={settings}
+            summary={bursarySummary}
+            terms={terms}
+            classes={classes}
+            feeStructures={feeStructures}
+            invoices={invoices}
+            payments={payments}
+            expenses={expenses}
+            requisitions={requisitions}
+            inventory={inventory}
+          />
+        </div>
       )}
 
       {tab === 'ai' && (
@@ -447,6 +504,32 @@ export function StaffAdminClient({
                         >
                           Enroll as Student
                         </Button>
+                        {a.status === 'admitted' && (
+                          <>
+                            <Link
+                              href={`/s/${schoolSlug}/admissions/letter/${encodeURIComponent(a.application_number)}`}
+                              target="_blank"
+                              className="rounded-lg border border-emerald-400 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-900 hover:bg-emerald-100"
+                            >
+                              Offer Letter PDF ↗
+                            </Link>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={async () => {
+                                const res = await sendOfferLetterEmailAction(a.id);
+                                setFeedback(
+                                  res.ok
+                                    ? `Official Admission Offer Letter emailed for ${a.application_number}!`
+                                    : res.error.message
+                                );
+                              }}
+                            >
+                              Email Offer Letter
+                            </Button>
+                          </>
+                        )}
                       </div>
                     )}
                   </Card>
@@ -577,6 +660,60 @@ export function StaffAdminClient({
             </div>
           </Card>
 
+          {/* Admissions CRM — Booked Campus Tours */}
+          <Card className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-bold text-lg">Admissions CRM — Campus Tours ({campusTours.length})</h2>
+              <div className="flex flex-wrap gap-1.5 text-[11px] font-bold">
+                <Badge variant="neutral">Pending: {applications.filter((x) => x.status === 'pending').length}</Badge>
+                <Badge variant="gold">Review/Interview: {applications.filter((x) => x.status === 'under_review' || x.status === 'interview_scheduled').length}</Badge>
+                <Badge variant="emerald">Admitted: {applications.filter((x) => x.status === 'admitted').length}</Badge>
+              </div>
+            </div>
+            {campusTours.length === 0 ? (
+              <p className="text-sm text-slate-600">No campus tours scheduled yet.</p>
+            ) : (
+              <div className="space-y-2.5">
+                {campusTours.map((t) => (
+                  <div key={t.id} className="rounded-xl border border-slate-200 p-3.5 flex flex-wrap items-center justify-between gap-3 text-sm">
+                    <div>
+                      <strong>{t.parent_name}</strong>{' '}
+                      <Badge variant={t.status === 'completed' ? 'emerald' : t.status === 'cancelled' ? 'urgent' : 'gold'}>
+                        {t.status}
+                      </Badge>
+                      <div className="text-xs text-slate-600">
+                        {t.preferred_date} at {t.preferred_time} {t.section_interest ? `• ${t.section_interest}` : ''} • {t.parent_phone} • {t.parent_email}
+                      </div>
+                    </div>
+                    {canWrite && t.status === 'scheduled' && (
+                      <div className="flex gap-2">
+                        <Button
+                          size="sm"
+                          onClick={async () => {
+                            const res = await updateCampusTourStatusAction(t.id, 'completed');
+                            if (res.ok) window.location.reload();
+                          }}
+                        >
+                          Mark Completed
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={async () => {
+                            const res = await updateCampusTourStatusAction(t.id, 'cancelled');
+                            if (res.ok) window.location.reload();
+                          }}
+                        >
+                          Cancel
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+
           {/* Parent Contact Inquiries Inbox */}
           <Card className="space-y-4">
             <h2 className="font-bold text-lg">Parent Contact Inquiries Inbox</h2>
@@ -633,6 +770,7 @@ export function StaffAdminClient({
         onClose={() => setPasswordOpen(false)}
         localPreview={localPreview}
       />
+      <PwaInstallPrompt />
     </div>
   );
 }

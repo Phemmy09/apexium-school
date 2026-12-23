@@ -14,6 +14,8 @@ interface PaystackWebhookPayload {
     amount?: number;
     channel?: string;
     paid_at?: string;
+    customer?: { email?: string; phone?: string };
+    authorization?: { receiver_bank_account_number?: string; receiver_bank?: string };
     metadata?: {
       school_id?: string;
     };
@@ -85,6 +87,95 @@ export async function POST(req: NextRequest) {
   );
 
   if (!payment) {
+    // Attempt Dedicated Virtual Account (DVA) auto-reconciliation by receiver account number
+    const receiverAcct = payload.data?.authorization?.receiver_bank_account_number?.trim() ?? '';
+    if (eventType === 'charge.success' && receiverAcct) {
+      const { data: dva } = await admin
+        .from('student_virtual_accounts')
+        .select('school_id, student_id')
+        .eq('account_number', receiverAcct)
+        .maybeSingle();
+
+      if (dva) {
+        const paidAmountKobo = Number(payload.data?.amount ?? 0);
+        const { data: inv } = await admin
+          .from('invoices')
+          .select('id, balance_kobo')
+          .eq('school_id', dva.school_id)
+          .eq('student_id', dva.student_id)
+          .in('status', ['issued', 'partially_paid'])
+          .gt('balance_kobo', 0)
+          .order('due_date', { ascending: true })
+          .limit(1)
+          .maybeSingle();
+
+        const { data: stu } = await admin
+          .from('students')
+          .select('first_name, last_name, guardian_email, guardian_phone')
+          .eq('id', dva.student_id)
+          .eq('school_id', dva.school_id)
+          .maybeSingle();
+
+        const payerEmail =
+          String(stu?.guardian_email ?? payload.data?.customer?.email ?? 'parent@school.ng').toLowerCase();
+
+        const { data: insertedPay } = await admin
+          .from('payments')
+          .insert({
+            school_id: dva.school_id,
+            invoice_id: inv?.id ?? null,
+            student_id: dva.student_id,
+            reference,
+            provider: 'paystack',
+            payment_method: 'bank_transfer',
+            payer_name: `${stu?.first_name ?? ''} ${stu?.last_name ?? ''}`.trim() || 'Virtual Account Transfer',
+            payer_email: payerEmail,
+            payer_phone: String(stu?.guardian_phone ?? payload.data?.customer?.phone ?? '+2348000000000'),
+            expected_amount_kobo: paidAmountKobo,
+            paid_amount_kobo: paidAmountKobo,
+            channel: 'dedicated_nuban',
+            status: 'paid',
+            paid_at: payload.data?.paid_at ?? new Date().toISOString(),
+          })
+          .select('id')
+          .single();
+
+        if (insertedPay) {
+          await admin.rpc('apply_payment_to_invoice', {
+            p_school_id: dva.school_id,
+            p_payment_id: insertedPay.id,
+          });
+          const { data: sch } = await admin
+            .from('schools')
+            .select('name, slug')
+            .eq('id', dva.school_id)
+            .maybeSingle();
+
+          await enqueueNotification({
+            schoolId: dva.school_id,
+            channel: 'email',
+            recipient: payerEmail,
+            template: 'payment_receipt',
+            payload: {
+              school_name: sch?.name ?? 'School',
+              school_slug: sch?.slug ?? '',
+              reference,
+              amount_formatted: formatNaira(paidAmountKobo),
+            },
+            idempotencyKey: `payment:${insertedPay.id}:dva_receipt`,
+            sendNow: true,
+          });
+        }
+
+        await admin
+          .from('webhook_events')
+          .update({ processed_at: new Date().toISOString() })
+          .eq('provider_event_id', providerEventId);
+
+        return NextResponse.json({ ok: true, data: { dva_reconciled: true } });
+      }
+    }
+
     logEvent('warn', 'webhook_payment_not_found', { targetId: reference });
     return NextResponse.json({ ok: true, data: { unmatched: true } });
   }

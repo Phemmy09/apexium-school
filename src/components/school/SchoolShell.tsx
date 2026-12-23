@@ -2,6 +2,7 @@ import Link from 'next/link';
 import type { SchoolContext } from '@/types/database';
 import { getPublicAssetUrl } from '@/lib/tenant/resolve';
 import { schoolPortalProvider } from '@/lib/portal';
+import { PwaInstallPrompt } from '@/components/pwa/PwaInstallPrompt';
 
 interface SchoolShellProps {
   ctx: SchoolContext;
@@ -264,6 +265,7 @@ export function SchoolShell({ ctx, programs, children }: SchoolShellProps) {
           <span>WhatsApp Us</span>
         </a>
       )}
+      <PwaInstallPrompt />
     </div>
   );
 }

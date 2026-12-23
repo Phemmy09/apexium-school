@@ -92,7 +92,7 @@ export async function POST(req: NextRequest) {
       .eq('school_id', schoolId);
   }
 
-  const [scoresRes, subjectsRes, termRes, autoCommentsRes] = await Promise.all([
+  const [scoresRes, subjectsRes, termRes, autoCommentsRes, traitsRes] = await Promise.all([
     db
       .from('student_scores')
       .select('subject_id, ca1_score, ca2_score, exam_score, total_score, grade, remark, teacher_comment, principal_comment')
@@ -107,7 +107,7 @@ export async function POST(req: NextRequest) {
       .limit(50),
     db
       .from('terms')
-      .select('name, next_term_begins_on')
+      .select('id, name, next_term_begins_on')
       .eq('school_id', schoolId)
       .eq('is_current', true)
       .maybeSingle(),
@@ -117,6 +117,14 @@ export async function POST(req: NextRequest) {
       .eq('school_id', schoolId)
       .order('min_score', { ascending: true })
       .limit(20),
+    db
+      .from('student_term_traits')
+      .select('punctuality, neatness, leadership, handwriting, sports, conduct')
+      .eq('school_id', schoolId)
+      .eq('student_id', student.id)
+      .order('updated_at', { ascending: false })
+      .limit(1)
+      .maybeSingle(),
   ]);
 
   const subjectMap = new Map<string, string>();
@@ -185,6 +193,14 @@ export async function POST(req: NextRequest) {
       },
       scores: rows,
       average: avg,
+      traits: traitsRes.data ?? {
+        punctuality: 5,
+        neatness: 5,
+        leadership: 4,
+        handwriting: 4,
+        sports: 4,
+        conduct: 5,
+      },
       comments: {
         next_term_bill: band?.next_term_bill_note ?? 'Refer to Bursary fee schedule.',
         class_teacher: scoresRes.data?.[0]?.teacher_comment || band?.class_teacher_comment || 'Good performance.',

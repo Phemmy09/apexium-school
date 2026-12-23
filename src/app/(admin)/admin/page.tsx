@@ -95,6 +95,11 @@ export default async function StaffAdminPage({
     expensesRes,
     requisitionsRes,
     inventoryRes,
+    pickupsRes,
+    busLogsRes,
+    dvaRes,
+    allScoresRes,
+    toursRes,
   ] = await Promise.all([
     client
       .from('school_settings')
@@ -204,6 +209,35 @@ export default async function StaffAdminPage({
     ledger.listExpenses(schoolId),
     ledger.listRequisitions(schoolId),
     ledger.listInventory(schoolId),
+    client
+      .from('authorized_pickups')
+      .select('id, student_id, guardian_name, relationship, phone, pickup_pin, is_active, created_at')
+      .eq('school_id', schoolId)
+      .eq('is_active', true)
+      .order('created_at', { ascending: false })
+      .limit(100),
+    client
+      .from('bus_transit_logs')
+      .select('id, student_id, student_name, class_name, bus_route, event_type, pickup_person_name, verified_by_name, logged_at')
+      .eq('school_id', schoolId)
+      .order('logged_at', { ascending: false })
+      .limit(100),
+    client
+      .from('student_virtual_accounts')
+      .select('id, student_id, bank_name, account_number, account_name, provider')
+      .eq('school_id', schoolId)
+      .limit(200),
+    client
+      .from('student_scores')
+      .select('student_id, subject_id, ca1_score, ca2_score, exam_score, total_score')
+      .eq('school_id', schoolId)
+      .limit(1000),
+    client
+      .from('campus_tours')
+      .select('id, parent_name, parent_email, parent_phone, preferred_date, preferred_time, section_interest, notes, status, created_at')
+      .eq('school_id', schoolId)
+      .order('preferred_date', { ascending: false })
+      .limit(50),
   ]);
 
   return (
@@ -257,6 +291,11 @@ export default async function StaffAdminPage({
           applications={(appsRes.data ?? []) as ApplicationRow[]}
           galleryItems={(galleryRes.data ?? []) as GalleryItemRow[]}
           contactMessages={(contactRes.data ?? []) as ContactMessageRow[]}
+          authorizedPickups={(pickupsRes.data ?? []) as Array<{ id: string; student_id: string; guardian_name: string; relationship: string; phone: string; pickup_pin: string }>}
+          busLogs={(busLogsRes.data ?? []) as Array<{ id: string; student_id: string; student_name: string; class_name: string; bus_route: string; event_type: string; pickup_person_name: string; logged_at: string }>}
+          virtualAccounts={(dvaRes.data ?? []) as Array<{ id: string; student_id: string; bank_name: string; account_number: string; account_name: string; provider: string }>}
+          allScores={(allScoresRes.data ?? []) as Array<{ student_id: string; subject_id: string; ca1_score: number; ca2_score: number; exam_score: number; total_score: number | null }>}
+          campusTours={(toursRes.data ?? []) as Array<{ id: string; parent_name: string; parent_email: string; parent_phone: string; preferred_date: string; preferred_time: string; section_interest: string; notes: string; status: string }>}
         />
       </div>
     </div>
