@@ -42,7 +42,12 @@ export function StaffLoginCard({
       if (error) {
         throw new Error(error.message);
       }
-      window.location.reload();
+      const nextRaw = new URLSearchParams(window.location.search).get('next') ?? '';
+      if (nextRaw.startsWith('/') && !nextRaw.startsWith('//')) {
+        window.location.assign(nextRaw);
+      } else {
+        window.location.reload();
+      }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Unable to sign in.');
       setLoading(false);

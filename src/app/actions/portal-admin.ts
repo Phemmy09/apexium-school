@@ -8,6 +8,12 @@ import { getLedgerService } from '@/lib/ledger';
 import { sanitizePlainText } from '@/lib/security/sanitize';
 import { normalizeNigerianPhone } from '@/lib/format';
 import { writeAuditLog } from '@/lib/security/audit';
+import { enqueueNotification } from '@/lib/notifications/outbox';
+import {
+  extractAttendanceConfig,
+  getLagosDateAndStatus,
+  type AttendanceSecurityConfig,
+} from '@/lib/attendance/security';
 import type { ActionResult, PortalOtherToggles } from '@/types/database';
 import type { InventoryItemRow, ExpenseRow } from '@/lib/ledger/types';
 
@@ -531,7 +537,7 @@ export async function addControlPanelItemAction(
 
 export async function updateTeacherPermissionsAction(
   staffProfileId: string,
-  permissions: Record<string, boolean>
+  permissions: Record<string, unknown>
 ): Promise<ActionResult<{ updated: boolean }>> {
   const staff = await getStaffContext();
   if (!staff || staff.role !== 'owner') {
@@ -539,9 +545,21 @@ export async function updateTeacherPermissionsAction(
   }
 
   const { client, schoolId } = await getDbForSchool(staff.schoolId);
+  const { data: existingRow } = await client
+    .from('staff_profiles')
+    .select('permissions')
+    .eq('id', staffProfileId)
+    .eq('school_id', schoolId)
+    .maybeSingle();
+
+  const merged = {
+    ...((existingRow?.permissions ?? {}) as Record<string, unknown>),
+    ...permissions,
+  };
+
   await client
     .from('staff_profiles')
-    .update({ permissions })
+    .update({ permissions: merged })
     .eq('id', staffProfileId)
     .eq('school_id', schoolId);
 
@@ -728,4 +746,206 @@ export async function upsertInventoryAction(input: {
   });
   revalidatePath('/admin');
   return res;
+}
+
+export async function saveAttendanceSecurityConfigAction(
+  config: AttendanceSecurityConfig
+): Promise<ActionResult<{ saved: boolean }>> {
+  const staff = await getStaffContext();
+  if (!staff || staff.role !== 'owner') {
+    return {
+      ok: false,
+      error: { code: 'FORBIDDEN', message: 'School Owner role required to update attendance security.' },
+    };
+  }
+
+  const { client, schoolId } = await getDbForSchool(staff.schoolId);
+  const { data: settingsRow } = await client
+    .from('school_settings')
+    .select('portal_toggles')
+    .eq('school_id', schoolId)
+    .maybeSingle();
+
+  const existing = (settingsRow?.portal_toggles ?? {}) as Record<string, unknown>;
+  const safeRadius = Math.max(30, Math.min(2000, Math.round(Number(config.geofence_radius_m) || 150)));
+  const safeCutoff = /^\d{2}:\d{2}$/.test(config.cutoff_time_lagos) ? config.cutoff_time_lagos : '08:00';
+  const hasCoords =
+    typeof config.campus_lat === 'number' &&
+    Number.isFinite(config.campus_lat) &&
+    typeof config.campus_lng === 'number' &&
+    Number.isFinite(config.campus_lng);
+
+  const sanitized: AttendanceSecurityConfig = {
+    campus_lat: hasCoords ? config.campus_lat : null,
+    campus_lng: hasCoords ? config.campus_lng : null,
+    geofence_radius_m: safeRadius,
+    cutoff_time_lagos: safeCutoff,
+    enforce_geofence: Boolean(config.enforce_geofence) && hasCoords,
+    enforce_device_lock: Boolean(config.enforce_device_lock),
+    require_rotating_qr: Boolean(config.require_rotating_qr),
+    notify_parents_on_arrival: Boolean(config.notify_parents_on_arrival),
+  };
+
+  const { error } = await client
+    .from('school_settings')
+    .update({
+      portal_toggles: {
+        ...existing,
+        attendance_config: sanitized,
+      },
+    })
+    .eq('school_id', schoolId);
+
+  if (error) {
+    return { ok: false, error: { code: 'DB_ERROR', message: 'Failed to save attendance security settings.' } };
+  }
+
+  await writeAuditLog({
+    schoolId,
+    actorUserId: staff.userId,
+    action: 'attendance.security_updated',
+    targetTable: 'school_settings',
+    targetId: schoolId,
+    metadata: {
+      enforce_geofence: sanitized.enforce_geofence,
+      enforce_device_lock: sanitized.enforce_device_lock,
+      require_rotating_qr: sanitized.require_rotating_qr,
+    },
+  });
+
+  revalidatePath('/admin');
+  return { ok: true, data: { saved: true } };
+}
+
+export async function resetStaffBoundDeviceAction(
+  staffProfileId: string
+): Promise<ActionResult<{ reset: boolean }>> {
+  const staff = await getStaffContext();
+  if (!staff || staff.role !== 'owner') {
+    return {
+      ok: false,
+      error: { code: 'FORBIDDEN', message: 'School Owner role required to reset bound devices.' },
+    };
+  }
+
+  const { client, schoolId } = await getDbForSchool(staff.schoolId);
+  const { data: profile } = await client
+    .from('staff_profiles')
+    .select('id, permissions')
+    .eq('id', staffProfileId)
+    .eq('school_id', schoolId)
+    .maybeSingle();
+
+  if (!profile) {
+    return { ok: false, error: { code: 'NOT_FOUND', message: 'Staff profile not found.' } };
+  }
+
+  const perms = { ...((profile.permissions ?? {}) as Record<string, unknown>) };
+  delete perms.bound_device_id;
+  delete perms.bound_device_label;
+  delete perms.bound_at;
+
+  const { error } = await client
+    .from('staff_profiles')
+    .update({ permissions: perms })
+    .eq('id', staffProfileId)
+    .eq('school_id', schoolId);
+
+  if (error) {
+    return { ok: false, error: { code: 'DB_ERROR', message: 'Could not reset device lock.' } };
+  }
+
+  await writeAuditLog({
+    schoolId,
+    actorUserId: staff.userId,
+    action: 'attendance.device_reset',
+    targetTable: 'staff_profiles',
+    targetId: staffProfileId,
+  });
+
+  revalidatePath('/admin');
+  return { ok: true, data: { reset: true } };
+}
+
+export async function bulkMarkStudentAttendanceAction(
+  entries: Array<{
+    student_id: string;
+    student_name: string;
+    class_name: string;
+    guardian_email?: string;
+    status: 'on_time' | 'late' | 'absent';
+  }>
+): Promise<ActionResult<{ savedCount: number; notifiedCount: number }>> {
+  const staff = await getStaffContext();
+  if (!staff || !['owner', 'editor'].includes(staff.role)) {
+    return { ok: false, error: { code: 'FORBIDDEN', message: 'Staff access required.' } };
+  }
+
+  if (entries.length === 0) {
+    return { ok: true, data: { savedCount: 0, notifiedCount: 0 } };
+  }
+
+  const { client, schoolId } = await getDbForSchool(staff.schoolId);
+  const { data: settingsRow } = await client
+    .from('school_settings')
+    .select('portal_toggles')
+    .eq('school_id', schoolId)
+    .maybeSingle();
+
+  const config = extractAttendanceConfig(settingsRow?.portal_toggles);
+  const { dateIso, timeLabel } = getLagosDateAndStatus(config.cutoff_time_lagos);
+  const nowIso = new Date().toISOString();
+
+  const { data: schRow } = await client
+    .from('schools')
+    .select('name')
+    .eq('id', schoolId)
+    .maybeSingle();
+  const schoolName = String(schRow?.name ?? staff.schoolSlug);
+
+  let savedCount = 0;
+  let notifiedCount = 0;
+
+  for (const entry of entries) {
+    await client.from('attendance_logs').upsert(
+      {
+        school_id: schoolId,
+        person_type: 'student',
+        person_id: entry.student_id,
+        person_name: sanitizePlainText(entry.student_name, 140),
+        class_name: sanitizePlainText(entry.class_name, 60),
+        attendance_date: dateIso,
+        time_in: entry.status === 'absent' ? null : nowIso,
+        status: entry.status,
+        method: 'manual',
+        sync_status: 'synced',
+      },
+      { onConflict: 'school_id,person_type,person_id,attendance_date' }
+    );
+    savedCount += 1;
+
+    const gEmail = (entry.guardian_email ?? '').trim().toLowerCase();
+    if (config.notify_parents_on_arrival && gEmail && entry.status !== 'absent') {
+      await enqueueNotification({
+        schoolId,
+        channel: 'email',
+        recipient: gEmail,
+        template: 'student_arrival_alert',
+        payload: {
+          school_name: schoolName,
+          school_slug: staff.schoolSlug,
+          student_name: entry.student_name,
+          class_name: entry.class_name,
+          arrival_time: timeLabel,
+          status_label: entry.status === 'on_time' ? 'On Time (Roll Call)' : 'Late (Roll Call)',
+        },
+        idempotencyKey: `arrival:${entry.student_id}:${dateIso}`,
+        sendNow: true,
+      });
+      notifiedCount += 1;
+    }
+  }
+
+  revalidatePath('/admin');
+  return { ok: true, data: { savedCount, notifiedCount } };
 }

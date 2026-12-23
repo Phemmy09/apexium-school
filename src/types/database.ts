@@ -61,6 +61,16 @@ export interface PortalOtherToggles {
   restrict_cbt_to_creator: boolean;
   show_student_photos_on_reports: boolean;
   enable_exam_api_access: boolean;
+  attendance_config?: {
+    campus_lat: number | null;
+    campus_lng: number | null;
+    geofence_radius_m: number;
+    cutoff_time_lagos: string;
+    enforce_geofence: boolean;
+    enforce_device_lock: boolean;
+    require_rotating_qr: boolean;
+    notify_parents_on_arrival: boolean;
+  };
 }
 
 export interface SchoolSettings {

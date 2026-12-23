@@ -21,6 +21,7 @@ import {
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { QrCodeImage } from '@/components/attendance/QrCodeImage';
 import type { StudentRow } from '@/lib/ledger/types';
 
 export interface ClassSpec {
@@ -459,7 +460,12 @@ export function SchoolPortalTab({
                   <div className="text-xs text-slate-300">Guardian: {idCardStudent.guardian_name || 'Registered Parent'}</div>
                 </div>
                 <div className="bg-white text-slate-950 p-2 rounded-lg text-center shrink-0">
-                  <QrCode className="h-16 w-16 mx-auto" />
+                  <QrCodeImage
+                    value={idCardStudent.qr_token}
+                    size={88}
+                    className="mx-auto"
+                    alt={`ID QR for ${idCardStudent.first_name} ${idCardStudent.last_name}`}
+                  />
                   <span className="text-[9px] font-mono block mt-1">{idCardStudent.qr_token}</span>
                 </div>
               </div>

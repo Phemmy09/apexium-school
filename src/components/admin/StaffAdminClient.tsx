@@ -292,6 +292,8 @@ export function StaffAdminClient({
       {tab === 'attendance' && (
         <AttendanceReportsTab
           schoolName={schoolName}
+          schoolSlug={schoolSlug}
+          settings={settings}
           staffProfiles={staffProfiles}
           students={students}
           classrooms={classrooms}

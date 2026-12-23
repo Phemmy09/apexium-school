@@ -428,6 +428,29 @@ function renderTemplate(template: string, payload: Record<string, unknown>): Ren
         ctaUrl: `${siteUrl}/admin`,
       };
     }
+    case 'student_arrival_alert': {
+      const studentName = String(payload.student_name ?? 'Your ward');
+      const className = String(payload.class_name ?? '');
+      const arrivalTime = String(payload.arrival_time ?? '');
+      const statusLabel = String(payload.status_label ?? 'On Time');
+      const portalUrl = schoolSlug ? `${siteUrl}/s/${schoolSlug}/portal` : siteUrl;
+      return {
+        fromName: schoolName,
+        subject: `Safe Arrival: ${studentName} Checked In (${arrivalTime})`,
+        heading: 'Ward Arrived at School',
+        html: `
+          <p>Dear Parent/Guardian,</p>
+          <p>This is to confirm that <strong>${escapeHtml(studentName)}</strong>${className ? ` (${escapeHtml(className)})` : ''} arrived at <strong>${escapeHtml(schoolName)}</strong>.</p>
+          <table width="100%" cellpadding="10" cellspacing="0" style="background:#ECFDF5;border:1px solid #6EE7B7;border-radius:10px;margin:16px 0;font-size:13px;">
+            <tr><td><strong>Arrival Time (WAT):</strong></td><td style="font-weight:700;">${escapeHtml(arrivalTime)}</td></tr>
+            <tr><td><strong>Attendance Status:</strong></td><td>${escapeHtml(statusLabel)}</td></tr>
+          </table>
+        `,
+        text: `Dear Parent/Guardian,\n\n${studentName}${className ? ` (${className})` : ''} arrived at ${schoolName} at ${arrivalTime} (${statusLabel}).`,
+        ctaLabel: 'Open School Portal',
+        ctaUrl: portalUrl,
+      };
+    }
     default:
       return {
         fromName: schoolName,
