@@ -15,21 +15,25 @@ export async function GET(req: NextRequest) {
 
   const admin = createSupabaseAdminClient();
   const nowIso = new Date().toISOString();
-  const in7DaysIso = new Date(Date.now() + 7 * 86_400_000).toISOString();
 
   let renewed = 0;
   let reminders = 0;
 
-  // 1. Send trial-ending reminders to schools whose 90-day trial ends within 7 days
+  // 1. Send trial-ending reminders at exact countdown milestones (30, 15, 10, 7, 3, 2, 1 days left)
+  const milestones = new Set([30, 15, 10, 7, 3, 2, 1]);
   const { data: trialSchools } = await admin
     .from('schools')
     .select('id, name, trial_ends_at')
     .eq('status', 'trial')
-    .gte('trial_ends_at', nowIso)
-    .lte('trial_ends_at', in7DaysIso)
-    .limit(50);
+    .not('trial_ends_at', 'is', null)
+    .limit(100);
 
   for (const sch of trialSchools ?? []) {
+    const daysLeft = Math.ceil(
+      (Date.parse(String(sch.trial_ends_at)) - Date.now()) / 86_400_000
+    );
+    if (!milestones.has(daysLeft)) continue;
+
     const [{ data: settings }, studentsRes, teachersRes] = await Promise.all([
       admin
         .from('school_settings')
@@ -49,10 +53,6 @@ export async function GET(req: NextRequest) {
       campusCount: Number(settings?.campus_count ?? 1),
       aiCreditPack: (settings?.ai_credit_pack ?? 'standard') as AiCreditPackId,
     });
-    const daysLeft = Math.max(
-      1,
-      Math.ceil((Date.parse(String(sch.trial_ends_at)) - Date.now()) / 86_400_000)
-    );
 
     await enqueueNotification({
       schoolId: String(sch.id),
@@ -64,7 +64,7 @@ export async function GET(req: NextRequest) {
         days_left: daysLeft,
         amount_formatted: formatNaira(quote.totalKobo),
       },
-      idempotencyKey: `trial_reminder:${sch.id}:${new Date().toISOString().slice(0, 10)}`,
+      idempotencyKey: `trial_reminder:${sch.id}:d${daysLeft}`,
       sendNow: true,
     });
     reminders += 1;

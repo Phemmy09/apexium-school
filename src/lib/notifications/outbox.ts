@@ -642,6 +642,63 @@ function renderTemplate(template: string, payload: Record<string, unknown>): Ren
         ctaUrl: `${siteUrl}/admin`,
       };
     }
+    case 'trial_expired_notice': {
+      const amount = String(payload.amount_formatted ?? '₦5,000');
+      return {
+        fromName: 'Apexium School OS',
+        subject: `Action Required: Free Trial Ended — ${schoolName}`,
+        heading: 'Your 90-Day Free Trial Has Ended',
+        html: `
+          <p>Your 3-month free trial of <strong>Apexium School OS</strong> for <strong>${escapeHtml(schoolName)}</strong> has ended, and your Staff Admin Dashboard is currently paused on the Billing &amp; Plan screen.</p>
+          <p>Based on your active students, staff, campuses, and AI pack, your monthly plan is <strong>${escapeHtml(amount)}/month</strong>.</p>
+          <p>All your data is safe — pay via Paystack below to reactivate everything instantly.</p>
+        `,
+        text: `Your 90-day free trial for ${schoolName} has ended. Monthly plan: ${amount}/month. All data is safe — reactivate at ${siteUrl}/admin`,
+        ctaLabel: 'Reactivate School Dashboard',
+        ctaUrl: `${siteUrl}/admin`,
+      };
+    }
+    case 'renewal_upcoming_reminder': {
+      const daysLeft = String(payload.days_left ?? '7');
+      const amount = String(payload.amount_formatted ?? '₦5,000');
+      const renewDate = String(payload.renewal_date ?? '');
+      return {
+        fromName: 'Apexium Billing',
+        subject: `Upcoming Auto-Renewal in ${daysLeft} Day(s) — ${schoolName}`,
+        heading: 'Upcoming Monthly Subscription Renewal',
+        html: `
+          <p>This is a friendly heads-up that your monthly <strong>Apexium School OS</strong> subscription for <strong>${escapeHtml(schoolName)}</strong> is scheduled to renew in <strong>${escapeHtml(daysLeft)} day(s)</strong>${renewDate ? ` (${escapeHtml(renewDate)})` : ''}.</p>
+          <p>Estimated renewal amount based on your current usage: <strong>${escapeHtml(amount)}</strong>.</p>
+        `,
+        text: `Upcoming renewal for ${schoolName} in ${daysLeft} day(s)${renewDate ? ` (${renewDate})` : ''}. Estimated amount: ${amount}. Review plan at ${siteUrl}/admin`,
+        ctaLabel: 'Review Billing & Plan',
+        ctaUrl: `${siteUrl}/admin`,
+      };
+    }
+    case 'campus_tour_reminder': {
+      const parentName = String(payload.parent_name ?? 'Parent/Guardian');
+      const preferredDate = String(payload.preferred_date ?? '');
+      const preferredTime = String(payload.preferred_time ?? '');
+      const sectionInterest = String(payload.section_interest ?? '');
+      const admissionsUrl = schoolSlug ? `${siteUrl}/s/${schoolSlug}/admissions` : siteUrl;
+      return {
+        fromName: schoolName,
+        subject: `Reminder: Your Campus Tour (${preferredDate}) — ${schoolName}`,
+        heading: 'Looking Forward to Your Visit!',
+        html: `
+          <p>Dear ${escapeHtml(parentName)},</p>
+          <p>This is a friendly reminder of your upcoming campus tour at <strong>${escapeHtml(schoolName)}</strong>.</p>
+          <table width="100%" cellpadding="10" cellspacing="0" style="background:#FFFBEB;border:1px solid #FCD34D;border-radius:10px;margin:16px 0;font-size:13px;">
+            <tr><td><strong>Date:</strong></td><td>${escapeHtml(preferredDate)}</td></tr>
+            <tr><td><strong>Time:</strong></td><td>${escapeHtml(preferredTime)}</td></tr>
+            ${sectionInterest ? `<tr><td><strong>Section:</strong></td><td>${escapeHtml(sectionInterest)}</td></tr>` : ''}
+          </table>
+        `,
+        text: `Reminder: Your campus tour at ${schoolName} is scheduled for ${preferredDate} at ${preferredTime}${sectionInterest ? ` (${sectionInterest})` : ''}.`,
+        ctaLabel: 'View School Info',
+        ctaUrl: admissionsUrl,
+      };
+    }
     default:
       return {
         fromName: schoolName,
