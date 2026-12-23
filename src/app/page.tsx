@@ -11,6 +11,8 @@ import {
   Rocket,
   SlidersHorizontal,
   Users,
+  MessageCircle,
+  Mail,
 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -312,7 +314,47 @@ export default async function PlatformRootPage() {
             </div>
           </section>
         )}
+
+        {/* Contact Developer / Support Section */}
+        <footer className="rounded-2xl border border-white/15 bg-slate-900/70 p-6 sm:p-8 flex flex-wrap items-center justify-between gap-6">
+          <div className="space-y-1.5 max-w-xl">
+            <h2 className="font-serif text-2xl font-bold text-white">
+              Need Help or Custom Setup? Message the Developer
+            </h2>
+            <p className="text-sm text-slate-300">
+              Want a custom domain, migration assistance, staff training, or want us to onboard your
+              school for you? Reach out directly on WhatsApp or email.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <a
+              href="https://wa.me/14245460129?text=Hello%20Apexium%20School%20OS%2C%20I%20would%20like%20to%20discuss%20onboarding%20my%20school."
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 text-sm font-bold text-white hover:bg-emerald-500 transition"
+            >
+              <MessageCircle className="h-4 w-4" /> WhatsApp: +1 424 546 0129
+            </a>
+            <a
+              href="mailto:info@apexium.com.ng"
+              className="inline-flex items-center gap-2 rounded-xl border border-amber-400/40 bg-white/5 px-5 py-3 text-sm font-semibold text-amber-200 hover:bg-white/10 transition"
+            >
+              <Mail className="h-4 w-4" /> info@apexium.com.ng
+            </a>
+          </div>
+        </footer>
       </div>
+
+      {/* Floating WhatsApp CTA */}
+      <a
+        href="https://wa.me/14245460129?text=Hello%20Apexium%20School%20OS%2C%20I%20would%20like%20to%20discuss%20onboarding%20my%20school."
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="Message the developer on WhatsApp"
+        className="fixed bottom-5 right-5 z-50 inline-flex items-center gap-2 rounded-full bg-emerald-600 px-4 py-3 text-xs sm:text-sm font-bold text-white shadow-xl hover:bg-emerald-500 transition"
+      >
+        <MessageCircle className="h-4 w-4" /> WhatsApp Us
+      </a>
     </div>
   );
 }

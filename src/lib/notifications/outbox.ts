@@ -30,6 +30,7 @@ export interface BrandedEmailInput {
 const DAILY_SMS_CAP_DEFAULT = 500;
 const MAX_OUTBOX_ATTEMPTS = 5;
 const SUPER_ADMIN_ALERT_EMAIL = 'izzy.marketing.hub@gmail.com';
+const PLATFORM_INFO_EMAIL = 'info@apexium.com.ng';
 
 export function getPlatformSiteUrl(): string {
   const env = getServerEnv();
@@ -334,22 +335,60 @@ function renderTemplate(template: string, payload: Record<string, unknown>): Ren
       };
     }
     case 'new_school_admin_alert': {
-      const ownerEmail = String(payload.owner_email ?? '');
+      const secondaryName = String(payload.secondary_name ?? '').trim();
+      const motto = String(payload.motto ?? '').trim();
+      const campusAddress = String(payload.campus_address ?? '').trim();
+      const contactEmail = String(payload.contact_email ?? '').trim();
+      const phonePrimary = String(payload.phone_primary ?? '').trim();
+      const whatsappNumber = String(payload.whatsapp_number ?? '').trim();
+      const preset = String(payload.preset ?? 'unified');
+      const ownerName = String(payload.owner_name ?? '').trim();
+      const ownerEmail = String(payload.owner_email ?? '').trim();
       const websiteUrl = `${siteUrl}/s/${schoolSlug}`;
+      const portalUrl = `${siteUrl}/s/${schoolSlug}/portal`;
+      const adminUrl = `${siteUrl}/admin`;
       return {
         fromName: 'Apexium School OS',
         subject: `New School Onboarded: ${schoolName}`,
-        heading: 'A New School Just Onboarded',
+        heading: 'A New School Just Self-Onboarded',
         html: `
-          <p>A new school self-onboarded on Apexium School OS:</p>
-          <ul style="padding-left:18px;">
-            <li><strong>School:</strong> ${escapeHtml(schoolName)}</li>
-            <li><strong>Slug:</strong> ${escapeHtml(schoolSlug)}</li>
-            <li><strong>Owner Email:</strong> ${escapeHtml(ownerEmail)}</li>
-            <li><strong>Live URL:</strong> <a href="${escapeHtml(websiteUrl)}">${escapeHtml(websiteUrl)}</a></li>
-          </ul>
+          <p>A new school has onboarded on <strong>Apexium School OS</strong>. Full submission details below:</p>
+          <table width="100%" cellpadding="8" cellspacing="0" style="background:#F8FAFC;border:1px solid #CBD5E1;border-radius:10px;margin:16px 0;font-size:13px;">
+            <tr><td><strong>School Name:</strong></td><td>${escapeHtml(schoolName)}</td></tr>
+            ${secondaryName ? `<tr><td><strong>Secondary / College Name:</strong></td><td>${escapeHtml(secondaryName)}</td></tr>` : ''}
+            <tr><td><strong>URL Slug:</strong></td><td style="font-family:monospace;">${escapeHtml(schoolSlug)}</td></tr>
+            ${motto ? `<tr><td><strong>Motto:</strong></td><td>${escapeHtml(motto)}</td></tr>` : ''}
+            <tr><td><strong>Campus Structure:</strong></td><td>${escapeHtml(preset)}</td></tr>
+            ${campusAddress ? `<tr><td><strong>Campus Address:</strong></td><td>${escapeHtml(campusAddress)}</td></tr>` : ''}
+            ${contactEmail ? `<tr><td><strong>School Office Email:</strong></td><td>${escapeHtml(contactEmail)}</td></tr>` : ''}
+            ${phonePrimary ? `<tr><td><strong>Phone Number:</strong></td><td>${escapeHtml(phonePrimary)}</td></tr>` : ''}
+            ${whatsappNumber ? `<tr><td><strong>WhatsApp Number:</strong></td><td>${escapeHtml(whatsappNumber)}</td></tr>` : ''}
+            ${ownerName ? `<tr><td><strong>Owner / Principal Name:</strong></td><td>${escapeHtml(ownerName)}</td></tr>` : ''}
+            <tr><td><strong>Owner Email:</strong></td><td>${escapeHtml(ownerEmail)}</td></tr>
+            <tr><td><strong>Live Website URL:</strong></td><td><a href="${escapeHtml(websiteUrl)}">${escapeHtml(websiteUrl)}</a></td></tr>
+            <tr><td><strong>Student / Parent Portal:</strong></td><td><a href="${escapeHtml(portalUrl)}">${escapeHtml(portalUrl)}</a></td></tr>
+            <tr><td><strong>Admin Dashboard:</strong></td><td><a href="${escapeHtml(adminUrl)}">${escapeHtml(adminUrl)}</a></td></tr>
+          </table>
         `,
-        text: `New school onboarded: ${schoolName} (${schoolSlug}). Owner: ${ownerEmail}. URL: ${websiteUrl}`,
+        text: [
+          `New school self-onboarded on Apexium School OS:`,
+          `School Name: ${schoolName}`,
+          secondaryName ? `Secondary Name: ${secondaryName}` : '',
+          `Slug: ${schoolSlug}`,
+          motto ? `Motto: ${motto}` : '',
+          `Preset: ${preset}`,
+          campusAddress ? `Campus Address: ${campusAddress}` : '',
+          contactEmail ? `School Office Email: ${contactEmail}` : '',
+          phonePrimary ? `Phone: ${phonePrimary}` : '',
+          whatsappNumber ? `WhatsApp: ${whatsappNumber}` : '',
+          ownerName ? `Owner Name: ${ownerName}` : '',
+          `Owner Email: ${ownerEmail}`,
+          `Website: ${websiteUrl}`,
+          `Portal: ${portalUrl}`,
+          `Admin: ${adminUrl}`,
+        ]
+          .filter(Boolean)
+          .join('\n'),
         ctaLabel: 'View in Super Admin',
         ctaUrl: `${siteUrl}/super-admin`,
       };
@@ -402,6 +441,10 @@ function renderTemplate(template: string, payload: Record<string, unknown>): Ren
 
 export function getSuperAdminAlertEmail(): string {
   return SUPER_ADMIN_ALERT_EMAIL;
+}
+
+export function getPlatformInfoEmail(): string {
+  return PLATFORM_INFO_EMAIL;
 }
 
 /**

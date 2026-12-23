@@ -26,17 +26,35 @@ export default function OnboardSchoolPage() {
 
         <PublicOnboardForm platformDomain={domain} />
 
-        <p className="text-center text-xs text-slate-400">
-          Already have an account?{' '}
-          <Link href="/admin" className="text-amber-300 font-semibold hover:underline">
-            Sign in to your Staff Admin Dashboard
-          </Link>
-          . Want to see a live campus first?{' '}
-          <Link href="/s/golden-triumphant" className="text-amber-300 font-semibold hover:underline">
-            Explore Golden Triumphant School
-          </Link>
-          .
-        </p>
+        <div className="text-center text-xs text-slate-400 space-y-1.5">
+          <p>
+            Already have an account?{' '}
+            <Link href="/admin" className="text-amber-300 font-semibold hover:underline">
+              Sign in to your Staff Admin Dashboard
+            </Link>
+            . Want to see a live campus first?{' '}
+            <Link href="/s/golden-triumphant" className="text-amber-300 font-semibold hover:underline">
+              Explore Golden Triumphant School
+            </Link>
+            .
+          </p>
+          <p>
+            Need help onboarding?{' '}
+            <a
+              href="https://wa.me/14245460129?text=Hello%20Apexium%20School%20OS%2C%20I%20would%20like%20help%20onboarding%20my%20school."
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-emerald-400 font-semibold hover:underline"
+            >
+              WhatsApp +1 424 546 0129
+            </a>{' '}
+            or email{' '}
+            <a href="mailto:info@apexium.com.ng" className="text-amber-300 font-semibold hover:underline">
+              info@apexium.com.ng
+            </a>
+            .
+          </p>
+        </div>
       </div>
     </div>
   );

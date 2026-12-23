@@ -6,6 +6,7 @@ import { normalizeNigerianPhone } from '@/lib/format';
 import { writeAuditLog } from '@/lib/security/audit';
 import {
   enqueueNotification,
+  getPlatformInfoEmail,
   getPlatformSiteUrl,
   getSuperAdminAlertEmail,
   sendBrandedEmail,
@@ -534,16 +535,36 @@ export async function provisionNewSchool(
   }
 
   if (input.source === 'public_self_onboard') {
+    const alertPayload = {
+      school_name: school.name,
+      secondary_name: input.secondary_name ? sanitizePlainText(input.secondary_name, 140) : '',
+      school_slug: school.slug,
+      motto: sanitizePlainText(input.motto || 'Excellence & Character', 160),
+      campus_address: sanitizePlainText(input.campus_address, 300),
+      contact_email: input.contact_email.toLowerCase(),
+      phone_primary: phone,
+      whatsapp_number: whatsapp,
+      preset: input.preset,
+      owner_name: ownerName,
+      owner_email: ownerEmail || input.contact_email.toLowerCase(),
+    };
+
+    await enqueueNotification({
+      schoolId,
+      channel: 'email',
+      recipient: getPlatformInfoEmail(),
+      template: 'new_school_admin_alert',
+      payload: alertPayload,
+      idempotencyKey: `school_onboarded:${schoolId}:info_email`,
+      sendNow: true,
+    });
+
     await enqueueNotification({
       schoolId,
       channel: 'email',
       recipient: getSuperAdminAlertEmail(),
       template: 'new_school_admin_alert',
-      payload: {
-        school_name: school.name,
-        school_slug: school.slug,
-        owner_email: ownerEmail || input.contact_email.toLowerCase(),
-      },
+      payload: alertPayload,
       idempotencyKey: `school_onboarded:${schoolId}:super_admin`,
       sendNow: true,
     });
