@@ -17,6 +17,7 @@ import { formatLagosDate } from '@/lib/format';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { ChangePasswordModal } from '@/components/auth/ChangePasswordModal';
 import { SchoolPortalTab, type ClassSpec } from '@/components/admin/SchoolPortalTab';
 import { ResultsAndCbtTab } from '@/components/admin/ResultsAndCbtTab';
 import {
@@ -148,6 +149,7 @@ export function StaffAdminClient({
   >('portal');
   const [feedback, setFeedback] = useState('');
   const [uploadingMedia, setUploadingMedia] = useState(false);
+  const [passwordOpen, setPasswordOpen] = useState(false);
 
   async function handleLogout() {
     if (localPreview) {
@@ -205,6 +207,9 @@ export function StaffAdminClient({
           >
             Parent/Student Portal ↗
           </Link>
+          <Button variant="outline" size="sm" onClick={() => setPasswordOpen(true)}>
+            Change Password
+          </Button>
           <Button variant="outline" size="sm" onClick={handleLogout}>
             Sign Out
           </Button>
@@ -619,6 +624,12 @@ export function StaffAdminClient({
           staffProfiles={staffProfiles}
         />
       )}
+
+      <ChangePasswordModal
+        open={passwordOpen}
+        onClose={() => setPasswordOpen(false)}
+        localPreview={localPreview}
+      />
     </div>
   );
 }

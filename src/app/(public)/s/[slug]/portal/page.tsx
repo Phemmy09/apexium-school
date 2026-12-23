@@ -13,10 +13,10 @@ export default async function SchoolPortalPage({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ payment_ref?: string }>;
+  searchParams: Promise<{ payment_ref?: string; adm?: string }>;
 }) {
   const { slug } = await params;
-  const { payment_ref: paymentRef } = await searchParams;
+  const { payment_ref: paymentRef, adm: initialAdmNo } = await searchParams;
   const ctx = await getCurrentSchool(slug);
   if (!ctx) notFound();
 
@@ -25,7 +25,7 @@ export default async function SchoolPortalPage({
   // Use service-role on live Supabase strictly filtered by school_id and projecting only public-safe columns
   // (never exposing cbt_questions.correct_index or elearning_lessons.access_pin/content_body to anon visitors).
   const client = localPreview ? (await getDbForSchool(schoolId)).client : createSupabaseAdminClient();
-  const [feeRes, cbtRes, questionsRes, lessonsRes] = await Promise.all([
+  const [feeRes, cbtRes, questionsRes, lessonsRes, coursesRes] = await Promise.all([
     client
       .from('fee_items')
       .select('id, section, class_group, title, amount_kobo, levy_kobo, notes')
@@ -54,6 +54,13 @@ export default async function SchoolPortalPage({
       .eq('status', 'published')
       .is('deleted_at', null)
       .limit(30),
+    client
+      .from('subjects')
+      .select('id, name, code, section')
+      .eq('school_id', schoolId)
+      .is('deleted_at', null)
+      .order('name', { ascending: true })
+      .limit(80),
   ]);
 
   const questionsByAssessment = new Map<string, Array<{ id: string; prompt: string; options: string[] }>>();
@@ -117,8 +124,10 @@ export default async function SchoolPortalPage({
         feeItems={feeRes.data ?? []}
         cbtAssessments={cbtAssessments}
         elearningLessons={elearningLessons}
+        courses={(coursesRes.data ?? []) as Array<{ id: string; name: string; code: string; section: string }>}
         isLocalPreview={localPreview}
         paymentRef={paymentRef ?? ''}
+        initialAdmNo={initialAdmNo ?? ''}
       />
     </div>
   );

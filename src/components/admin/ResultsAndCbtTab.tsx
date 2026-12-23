@@ -8,6 +8,8 @@ import {
   toggleUseResultPinsAction,
   createCbtAssessmentAction,
   createElearningLessonAction,
+  addControlPanelItemAction,
+  deleteSubjectAction,
 } from '@/app/actions/portal-admin';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -48,6 +50,9 @@ export function ResultsAndCbtTab({
 }) {
   const [statusMsg, setStatusMsg] = useState('');
   const [pinEnabled, setPinEnabled] = useState(useResultPins);
+  const [cbtQuestions, setCbtQuestions] = useState<
+    Array<{ prompt: string; a: string; b: string; c: string; d: string; correct_index: number }>
+  >([{ prompt: '', a: '', b: '', c: '', d: '', correct_index: 0 }]);
   const currentTermId = terms[0]?.id ?? '';
 
   async function handleSaveScore(e: React.FormEvent<HTMLFormElement>) {
@@ -77,18 +82,13 @@ export function ResultsAndCbtTab({
       class_name: String(fd.get('class_name') ?? 'Basic 3'),
       subject_name: String(fd.get('subject_name') ?? 'Mathematics'),
       duration_minutes: Number(fd.get('duration_minutes') ?? 20),
-      questions: [
-        {
-          prompt: String(fd.get('q1_prompt') ?? ''),
-          options: [
-            String(fd.get('q1_a') ?? ''),
-            String(fd.get('q1_b') ?? ''),
-            String(fd.get('q1_c') ?? ''),
-            String(fd.get('q1_d') ?? ''),
-          ],
-          correct_index: Number(fd.get('q1_correct') ?? 0),
-        },
-      ],
+      questions: cbtQuestions
+        .filter((q) => q.prompt.trim().length > 0)
+        .map((q) => ({
+          prompt: q.prompt,
+          options: [q.a, q.b, q.c, q.d] as [string, string, string, string],
+          correct_index: q.correct_index,
+        })),
     });
     if (res.ok) {
       window.location.reload();
@@ -270,6 +270,56 @@ export function ResultsAndCbtTab({
         </div>
       )}
 
+      {/* Student Courses & Subjects Quick Manager */}
+      <Card className="space-y-4">
+        <div>
+          <Badge variant="gold">Student Courses &amp; Subjects</Badge>
+          <h3 className="font-serif text-xl font-bold mt-1">Manage Courses Offered to Students</h3>
+        </div>
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const fd = new FormData(e.currentTarget);
+            const res = await addControlPanelItemAction('subject', {
+              name: String(fd.get('name') ?? ''),
+              secondary: String(fd.get('code') ?? ''),
+              section: String(fd.get('section') ?? 'All'),
+            });
+            if (res.ok) window.location.reload();
+            else setStatusMsg(res.error.message);
+          }}
+          className="grid gap-2 sm:grid-cols-4"
+        >
+          <input name="name" placeholder="Course / Subject Name *" className="sm:col-span-2 rounded-lg border border-slate-300 px-3 py-2 text-sm" required />
+          <input name="code" placeholder="Code (e.g. PHY)" className="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+          <select name="section" defaultValue="All" className="rounded-lg border border-slate-300 px-3 py-2 text-sm">
+            <option value="All">All Sections</option>
+            <option value="Early Years / Montessori">Early Years</option>
+            <option value="Primary">Primary</option>
+            <option value="Secondary">Secondary / College</option>
+          </select>
+          <Button type="submit" className="sm:col-span-4">+ Add Course / Subject</Button>
+        </form>
+        <div className="flex flex-wrap gap-2">
+          {subjects.map((s) => (
+            <span key={s.id} className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-semibold">
+              {s.name} ({s.code})
+              <button
+                type="button"
+                onClick={async () => {
+                  const res = await deleteSubjectAction(s.id);
+                  if (res.ok) window.location.reload();
+                }}
+                className="text-red-600 hover:text-red-800 cursor-pointer"
+                title={`Remove ${s.name}`}
+              >
+                ×
+              </button>
+            </span>
+          ))}
+        </div>
+      </Card>
+
       <div className="grid gap-6 lg:grid-cols-2">
         {/* CBT & Assignments Builder */}
         <Card className="space-y-4">
@@ -292,20 +342,57 @@ export function ResultsAndCbtTab({
                 {subjects.map((s) => <option key={s.id} value={s.name}>{s.name}</option>)}
               </select>
             </div>
-            <input name="q1_prompt" placeholder="Question 1 prompt *" className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" required />
-            <div className="grid grid-cols-2 gap-2">
-              <input name="q1_a" placeholder="Option A *" className="rounded-lg border border-slate-300 px-3 py-2 text-xs" required />
-              <input name="q1_b" placeholder="Option B *" className="rounded-lg border border-slate-300 px-3 py-2 text-xs" required />
-              <input name="q1_c" placeholder="Option C *" className="rounded-lg border border-slate-300 px-3 py-2 text-xs" required />
-              <input name="q1_d" placeholder="Option D *" className="rounded-lg border border-slate-300 px-3 py-2 text-xs" required />
+            <div className="space-y-3">
+              {cbtQuestions.map((q, idx) => (
+                <div key={idx} className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <strong className="text-xs">Question {idx + 1}</strong>
+                    {cbtQuestions.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => setCbtQuestions((prev) => prev.filter((_, i) => i !== idx))}
+                        className="text-[11px] font-semibold text-red-700 hover:underline cursor-pointer"
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
+                  <input
+                    value={q.prompt}
+                    onChange={(e) => setCbtQuestions((prev) => prev.map((item, i) => (i === idx ? { ...item, prompt: e.target.value } : item)))}
+                    placeholder={`Question ${idx + 1} prompt *`}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                    required
+                  />
+                  <div className="grid grid-cols-2 gap-2">
+                    <input value={q.a} onChange={(e) => setCbtQuestions((prev) => prev.map((item, i) => (i === idx ? { ...item, a: e.target.value } : item)))} placeholder="Option A *" className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs" required />
+                    <input value={q.b} onChange={(e) => setCbtQuestions((prev) => prev.map((item, i) => (i === idx ? { ...item, b: e.target.value } : item)))} placeholder="Option B *" className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs" required />
+                    <input value={q.c} onChange={(e) => setCbtQuestions((prev) => prev.map((item, i) => (i === idx ? { ...item, c: e.target.value } : item)))} placeholder="Option C *" className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs" required />
+                    <input value={q.d} onChange={(e) => setCbtQuestions((prev) => prev.map((item, i) => (i === idx ? { ...item, d: e.target.value } : item)))} placeholder="Option D *" className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs" required />
+                  </div>
+                  <select
+                    value={q.correct_index}
+                    onChange={(e) => setCbtQuestions((prev) => prev.map((item, i) => (i === idx ? { ...item, correct_index: Number(e.target.value) } : item)))}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                  >
+                    <option value={0}>Correct Answer: Option A</option>
+                    <option value={1}>Correct Answer: Option B</option>
+                    <option value={2}>Correct Answer: Option C</option>
+                    <option value={3}>Correct Answer: Option D</option>
+                  </select>
+                </div>
+              ))}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="w-full"
+                onClick={() => setCbtQuestions((prev) => [...prev, { prompt: '', a: '', b: '', c: '', d: '', correct_index: 0 }])}
+              >
+                + Add Another Question
+              </Button>
             </div>
-            <select name="q1_correct" className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
-              <option value={0}>Correct Answer: Option A</option>
-              <option value={1}>Correct Answer: Option B</option>
-              <option value={2}>Correct Answer: Option C</option>
-              <option value={3}>Correct Answer: Option D</option>
-            </select>
-            <Button type="submit" className="w-full">Publish Assessment</Button>
+            <Button type="submit" className="w-full">Publish Assessment ({cbtQuestions.length} Question{cbtQuestions.length === 1 ? '' : 's'})</Button>
           </form>
 
           <div className="pt-3 border-t border-slate-200 space-y-2">

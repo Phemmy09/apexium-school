@@ -78,6 +78,139 @@ export async function addStudentAction(input: {
   return { ok: true, data: { id: String(data.id), admission_number: String(data.admission_number) } };
 }
 
+export async function updateStudentAction(input: {
+  student_id: string;
+  first_name: string;
+  last_name: string;
+  gender: 'Female' | 'Male';
+  section: string;
+  class_name: string;
+  arm_name: string;
+  guardian_name: string;
+  guardian_phone: string;
+  status: 'active' | 'graduated' | 'withdrawn';
+}): Promise<ActionResult<{ updated: boolean }>> {
+  const staff = await getStaffContext();
+  if (!staff || !['owner', 'bursar', 'editor'].includes(staff.role)) {
+    return { ok: false, error: { code: 'FORBIDDEN', message: 'Staff write access required.' } };
+  }
+
+  const { client, schoolId } = await getDbForSchool(staff.schoolId);
+  const phone = input.guardian_phone ? normalizeNigerianPhone(input.guardian_phone) : '';
+  const { error } = await client
+    .from('students')
+    .update({
+      first_name: sanitizePlainText(input.first_name, 100),
+      last_name: sanitizePlainText(input.last_name, 100),
+      gender: input.gender,
+      section: sanitizePlainText(input.section, 100),
+      class_name: sanitizePlainText(input.class_name, 60),
+      arm_name: sanitizePlainText(input.arm_name || 'A', 20),
+      guardian_name: sanitizePlainText(input.guardian_name || '', 120),
+      guardian_phone: phone,
+      status: input.status,
+    })
+    .eq('id', input.student_id)
+    .eq('school_id', schoolId);
+
+  if (error) {
+    return { ok: false, error: { code: 'DB_ERROR', message: 'Could not update student.' } };
+  }
+
+  await writeAuditLog({
+    schoolId,
+    actorUserId: staff.userId,
+    action: 'student.updated',
+    targetTable: 'students',
+    targetId: input.student_id,
+  });
+
+  revalidatePath('/admin');
+  return { ok: true, data: { updated: true } };
+}
+
+export async function importStudentsCsvAction(
+  rows: Array<{
+    first_name: string;
+    last_name: string;
+    gender: 'Female' | 'Male';
+    class_name: string;
+    section: string;
+    guardian_name: string;
+    guardian_phone: string;
+  }>
+): Promise<ActionResult<{ imported: number }>> {
+  const staff = await getStaffContext();
+  if (!staff || !['owner', 'bursar', 'editor'].includes(staff.role)) {
+    return { ok: false, error: { code: 'FORBIDDEN', message: 'Staff write access required.' } };
+  }
+
+  const cleanRows = rows.slice(0, 100).filter((r) => r.first_name.trim() && r.last_name.trim());
+  if (cleanRows.length === 0) {
+    return { ok: false, error: { code: 'EMPTY', message: 'No valid student rows found.' } };
+  }
+
+  const { client, schoolId } = await getDbForSchool(staff.schoolId);
+  const year = new Date().getFullYear();
+  const payload = cleanRows.map((r) => {
+    const admNo = `GTS-${year}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+    return {
+      school_id: schoolId,
+      admission_number: admNo,
+      first_name: sanitizePlainText(r.first_name, 100),
+      last_name: sanitizePlainText(r.last_name, 100),
+      gender: r.gender === 'Male' ? 'Male' : 'Female',
+      section: sanitizePlainText(r.section || 'General', 100),
+      class_name: sanitizePlainText(r.class_name || 'Basic 1', 60),
+      arm_name: 'A',
+      guardian_name: sanitizePlainText(r.guardian_name || '', 120),
+      guardian_phone: r.guardian_phone ? normalizeNigerianPhone(r.guardian_phone) : '',
+      qr_token: `QR-${admNo}`,
+      attendance_restricted: false,
+      status: 'active',
+    };
+  });
+
+  const { error } = await client.from('students').insert(payload);
+  if (error) {
+    return { ok: false, error: { code: 'DB_ERROR', message: 'Bulk import failed. Check CSV formatting.' } };
+  }
+
+  await writeAuditLog({
+    schoolId,
+    actorUserId: staff.userId,
+    action: 'student.bulk_imported',
+    targetTable: 'students',
+    targetId: schoolId,
+    metadata: { count: payload.length },
+  });
+
+  revalidatePath('/admin');
+  return { ok: true, data: { imported: payload.length } };
+}
+
+export async function deleteSubjectAction(subjectId: string): Promise<ActionResult<{ deleted: boolean }>> {
+  const staff = await getStaffContext();
+  if (!staff || !['owner', 'editor'].includes(staff.role)) {
+    return { ok: false, error: { code: 'FORBIDDEN', message: 'Owner or Editor access required.' } };
+  }
+
+  const { client, schoolId } = await getDbForSchool(staff.schoolId);
+  const { error } = await client
+    .from('subjects')
+    .update({ deleted_at: new Date().toISOString() })
+    .eq('id', subjectId)
+    .eq('school_id', schoolId);
+
+  if (error) {
+    return { ok: false, error: { code: 'DB_ERROR', message: 'Could not remove course.' } };
+  }
+
+  revalidatePath('/admin');
+  revalidatePath(`/s/${staff.schoolSlug}/portal`);
+  return { ok: true, data: { deleted: true } };
+}
+
 export async function toggleStudentAttendanceRestrictionAction(
   studentId: string,
   restricted: boolean
@@ -342,11 +475,11 @@ export async function recordAttendanceScanAction(input: {
 
 export async function addControlPanelItemAction(
   kind: 'class' | 'subject' | 'classroom',
-  payload: { name: string; secondary?: string }
+  payload: { name: string; secondary?: string; section?: string }
 ): Promise<ActionResult<{ id: string }>> {
   const staff = await getStaffContext();
-  if (!staff || staff.role !== 'owner') {
-    return { ok: false, error: { code: 'FORBIDDEN', message: 'Owner access required.' } };
+  if (!staff || !['owner', 'editor'].includes(staff.role)) {
+    return { ok: false, error: { code: 'FORBIDDEN', message: 'Owner or Editor access required.' } };
   }
 
   const { client, schoolId } = await getDbForSchool(staff.schoolId);
@@ -372,11 +505,12 @@ export async function addControlPanelItemAction(
         school_id: schoolId,
         name: sanitizePlainText(payload.name, 100),
         code: sanitizePlainText(payload.secondary || payload.name.slice(0, 3).toUpperCase(), 12),
-        section: 'All',
+        section: sanitizePlainText(payload.section || 'All', 60),
       })
       .select('id')
       .single();
     revalidatePath('/admin');
+    revalidatePath(`/s/${staff.schoolSlug}/portal`);
     return { ok: true, data: { id: String(data?.id ?? '') } };
   }
 

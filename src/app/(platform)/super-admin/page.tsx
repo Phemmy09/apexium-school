@@ -1,15 +1,17 @@
-import Link from 'next/link';
 import { isCurrentUserSuperAdmin } from '@/lib/auth/session';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
-import { formatLagosDate } from '@/lib/format';
-import { setSchoolLifecycleStatusAction } from '@/app/actions/admin';
-import { Card } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
+import { isLocalPreviewMode } from '@/lib/tenant/local-preview';
 import { StaffLoginCard } from '@/components/admin/StaffLoginCard';
+import {
+  SuperAdminClient,
+  type PendingStaffRow,
+  type SuperAdminSchoolRow,
+} from '@/components/platform/SuperAdminClient';
 
 export const dynamic = 'force-dynamic';
 
 export default async function SuperAdminPage() {
+  const localPreview = isLocalPreviewMode();
   const superAdmin = await isCurrentUserSuperAdmin();
 
   if (!superAdmin) {
@@ -17,88 +19,70 @@ export default async function SuperAdminPage() {
       <div className="min-h-screen bg-slate-950 px-4 py-16 text-slate-900">
         <div className="mx-auto max-w-md mb-6 text-center text-amber-300">
           <h1 className="font-serif text-3xl font-bold">Platform Super Admin</h1>
-          <p className="text-xs text-slate-400 mt-1">Sign in with a platform_admins account.</p>
+          <p className="text-xs text-slate-400 mt-1">
+            Sign in with a platform admin account or use Forgot Password to recover access.
+          </p>
         </div>
-        <StaffLoginCard />
+        <StaffLoginCard
+          localPreviewAvailable={localPreview}
+          allowStaffSignup={false}
+          title="Super Admin Sign In"
+        />
       </div>
     );
   }
 
-  const admin = createSupabaseAdminClient();
-  const { data: schools } = await admin
-    .from('schools')
-    .select('id, name, secondary_name, slug, status, renews_on, created_at')
-    .order('created_at', { ascending: false })
-    .limit(100);
+  let schools: SuperAdminSchoolRow[] = [];
+  let pendingStaff: PendingStaffRow[] = [];
+
+  if (!localPreview) {
+    const admin = createSupabaseAdminClient();
+    const [schoolsRes, staffRes] = await Promise.all([
+      admin
+        .from('schools')
+        .select('id, name, secondary_name, slug, status, renews_on, created_at')
+        .order('created_at', { ascending: false })
+        .limit(100),
+      admin
+        .from('staff_profiles')
+        .select('id, school_id, full_name, role_title, phone, permissions, is_active, created_at, schools(name)')
+        .eq('is_active', false)
+        .is('deleted_at', null)
+        .order('created_at', { ascending: false })
+        .limit(100),
+    ]);
+
+    schools = (schoolsRes.data ?? []) as SuperAdminSchoolRow[];
+    pendingStaff = ((staffRes.data ?? []) as Array<{
+      id: string;
+      school_id: string;
+      full_name: string;
+      role_title: string;
+      phone: string;
+      permissions: Record<string, unknown> | null;
+      created_at: string;
+      schools: { name?: string } | null;
+    }>)
+      .filter((r) => (r.permissions?.approval_status ?? 'pending') === 'pending')
+      .map((r) => ({
+        id: r.id,
+        school_id: r.school_id,
+        school_name: r.schools?.name ?? 'School',
+        full_name: r.full_name,
+        role_title: r.role_title,
+        phone: r.phone ?? '',
+        email: typeof r.permissions?.email === 'string' ? r.permissions.email : '',
+        requested_role:
+          r.permissions?.requested_role === 'owner' || r.permissions?.requested_role === 'bursar'
+            ? r.permissions.requested_role
+            : 'editor',
+        created_at: r.created_at,
+      }));
+  }
 
   return (
-    <div className="min-h-screen bg-[#faf7f0] px-4 py-12">
-      <div className="mx-auto max-w-6xl space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <Badge variant="gold">Platform Owner</Badge>
-            <h1 className="font-serif text-3xl font-bold mt-1">Super Admin — Tenant Registry</h1>
-            <p className="text-xs text-slate-600">
-              Onboard schools via <code>npm run onboard-school -- ./schools/&lt;slug&gt;.json</code> and manage school lifecycle statuses. Impersonation is disabled by policy.
-            </p>
-          </div>
-          <Link href="/" className="rounded-lg border border-slate-300 px-4 py-2 text-xs font-semibold">
-            Platform Home
-          </Link>
-        </div>
-
-        <div className="grid gap-4">
-          {(schools ?? []).map((school) => (
-            <Card key={school.id} className="flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <div className="flex items-center gap-2">
-                  <strong className="text-lg">{school.name}</strong>
-                  <Badge variant={school.status === 'active' ? 'emerald' : school.status === 'suspended' ? 'urgent' : 'gold'}>
-                    {school.status}
-                  </Badge>
-                </div>
-                <p className="text-xs text-slate-600 mt-1">
-                  Slug: <code>{school.slug}</code> • Created {formatLagosDate(school.created_at)}
-                  {school.renews_on ? ` • Renews ${formatLagosDate(school.renews_on)}` : ''}
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <Link
-                  href={`/s/${school.slug}`}
-                  className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold"
-                >
-                  Open Site ↗
-                </Link>
-                <form action="/api/super-admin/select-school" method="POST">
-                  <input type="hidden" name="slug" value={school.slug} />
-                  <button
-                    type="submit"
-                    className="rounded-lg border border-amber-500/60 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-950 hover:bg-amber-100 cursor-pointer"
-                  >
-                    Open Admin →
-                  </button>
-                </form>
-                <form
-                  action={async () => {
-                    'use server';
-                    await setSchoolLifecycleStatusAction(
-                      school.id,
-                      school.status === 'suspended' ? 'active' : 'suspended'
-                    );
-                  }}
-                >
-                  <button
-                    type="submit"
-                    className="rounded-lg bg-slate-950 px-3 py-1.5 text-xs font-semibold text-amber-300 cursor-pointer"
-                  >
-                    {school.status === 'suspended' ? 'Reactivate' : 'Suspend'}
-                  </button>
-                </form>
-              </div>
-            </Card>
-          ))}
-        </div>
-      </div>
+    <div className="min-h-screen bg-[#faf7f0] px-4 py-10">
+      <SuperAdminClient schools={schools} pendingStaff={pendingStaff} localPreview={localPreview} />
     </div>
   );
 }

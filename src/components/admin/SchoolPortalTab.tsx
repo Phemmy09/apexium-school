@@ -14,6 +14,8 @@ import {
 } from 'lucide-react';
 import {
   addStudentAction,
+  updateStudentAction,
+  importStudentsCsvAction,
   toggleStudentAttendanceRestrictionAction,
 } from '@/app/actions/portal-admin';
 import { Card } from '@/components/ui/card';
@@ -45,6 +47,9 @@ export function SchoolPortalTab({
   const [selectedClass, setSelectedClass] = useState<string>('All');
   const [search, setSearch] = useState('');
   const [showAddForm, setShowAddForm] = useState(false);
+  const [showImportForm, setShowImportForm] = useState(false);
+  const [csvText, setCsvText] = useState('');
+  const [editingStudent, setEditingStudent] = useState<StudentRow | null>(null);
   const [idCardStudent, setIdCardStudent] = useState<StudentRow | null>(null);
   const [feedback, setFeedback] = useState('');
 
@@ -196,10 +201,80 @@ export function SchoolPortalTab({
               View students by class, toggle attendance restriction, or issue QR Digital ID Cards.
             </p>
           </div>
-          <Button size="sm" onClick={() => setShowAddForm((v) => !v)}>
-            <Plus className="h-4 w-4" /> Add Student
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="outline" onClick={() => setShowImportForm((v) => !v)}>
+              Bulk Import CSV
+            </Button>
+            <Button size="sm" onClick={() => setShowAddForm((v) => !v)}>
+              <Plus className="h-4 w-4" /> Add Student
+            </Button>
+          </div>
         </div>
+
+        {showImportForm && (
+          <div className="rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-3">
+            <div>
+              <strong className="text-sm block">Bulk Import Students (CSV)</strong>
+              <p className="text-xs text-slate-600">
+                One student per line: <code>FirstName,LastName,Gender,Class,GuardianName,GuardianPhone</code>
+              </p>
+            </div>
+            <input
+              type="file"
+              accept=".csv,text/csv"
+              className="text-xs"
+              onChange={async (e) => {
+                const f = e.target.files?.[0];
+                if (f) setCsvText(await f.text());
+              }}
+            />
+            <textarea
+              value={csvText}
+              onChange={(e) => setCsvText(e.target.value)}
+              rows={4}
+              placeholder={'Ada,Okafor,Female,Basic 3,Mrs Okafor,08031234567\nTunde,Bello,Male,JSS1,Mr Bello,08051234567'}
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-mono"
+            />
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                size="sm"
+                onClick={async () => {
+                  setFeedback('');
+                  const parsedRows = csvText
+                    .split(/\r?\n/)
+                    .map((l) => l.trim())
+                    .filter((l) => l && !l.toLowerCase().startsWith('firstname'))
+                    .map((line) => {
+                      const [first_name = '', last_name = '', gender = 'Female', class_name = 'Basic 1', guardian_name = '', guardian_phone = ''] = line.split(',').map((s) => s.trim());
+                      const matched = classes.find((c) => c.name.toLowerCase() === class_name.toLowerCase());
+                      return {
+                        first_name,
+                        last_name,
+                        gender: (gender.toLowerCase().startsWith('m') ? 'Male' : 'Female') as 'Male' | 'Female',
+                        class_name: matched?.name || class_name,
+                        section: matched?.section || 'Primary School (Basic 1–6)',
+                        guardian_name,
+                        guardian_phone,
+                      };
+                    });
+                  const res = await importStudentsCsvAction(parsedRows);
+                  if (res.ok) {
+                    window.location.reload();
+                  } else {
+                    setFeedback(res.error.message);
+                  }
+                }}
+              >
+                Import Students
+              </Button>
+              <Button type="button" size="sm" variant="outline" onClick={() => setShowImportForm(false)}>
+                Cancel
+              </Button>
+            </div>
+            {feedback && <p className="text-xs text-red-600">{feedback}</p>}
+          </div>
+        )}
 
         {showAddForm && (
           <form onSubmit={handleAddStudent} className="grid gap-3 sm:grid-cols-3 rounded-xl bg-slate-50 p-4 border border-slate-200">
@@ -276,6 +351,9 @@ export function SchoolPortalTab({
                     </label>
                   </td>
                   <td className="px-4 py-2.5 flex flex-wrap gap-2">
+                    <Button type="button" size="sm" variant="outline" onClick={() => setEditingStudent(stu)}>
+                      Edit
+                    </Button>
                     <Button type="button" size="sm" variant="outline" onClick={() => setIdCardStudent(stu)}>
                       Digital ID Card
                     </Button>
@@ -294,6 +372,67 @@ export function SchoolPortalTab({
           </table>
         </div>
       </Card>
+
+      {/* Edit Student Modal */}
+      {editingStudent && (
+        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+          <Card className="max-w-lg w-full space-y-4">
+            <div className="flex justify-between items-center">
+              <Badge variant="gold">Edit Student — {editingStudent.admission_number}</Badge>
+              <button type="button" onClick={() => setEditingStudent(null)} className="text-sm font-bold cursor-pointer">
+                ✕ Close
+              </button>
+            </div>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const fd = new FormData(e.currentTarget);
+                const clsName = String(fd.get('class_name') ?? editingStudent.class_name);
+                const matched = classes.find((c) => c.name === clsName);
+                const res = await updateStudentAction({
+                  student_id: editingStudent.id,
+                  first_name: String(fd.get('first_name') ?? ''),
+                  last_name: String(fd.get('last_name') ?? ''),
+                  gender: (String(fd.get('gender') ?? 'Female') as 'Female' | 'Male'),
+                  class_name: clsName,
+                  section: matched?.section || editingStudent.section,
+                  arm_name: String(fd.get('arm_name') ?? 'A'),
+                  guardian_name: String(fd.get('guardian_name') ?? ''),
+                  guardian_phone: String(fd.get('guardian_phone') ?? ''),
+                  status: (String(fd.get('status') ?? 'active') as 'active' | 'graduated' | 'withdrawn'),
+                });
+                if (res.ok) window.location.reload();
+                else setFeedback(res.error.message);
+              }}
+              className="grid gap-3 sm:grid-cols-2"
+            >
+              <input name="first_name" defaultValue={editingStudent.first_name} placeholder="First Name *" className="rounded-lg border border-slate-300 px-3 py-2 text-sm" required />
+              <input name="last_name" defaultValue={editingStudent.last_name} placeholder="Surname *" className="rounded-lg border border-slate-300 px-3 py-2 text-sm" required />
+              <select name="gender" defaultValue={editingStudent.gender} className="rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                <option value="Female">Female</option>
+                <option value="Male">Male</option>
+              </select>
+              <select name="class_name" defaultValue={editingStudent.class_name} className="rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                {classes.map((c) => (
+                  <option key={c.id} value={c.name}>{c.name}</option>
+                ))}
+              </select>
+              <input name="arm_name" defaultValue={editingStudent.arm_name || 'A'} placeholder="Arm (e.g. A)" className="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+              <select name="status" defaultValue={editingStudent.status} className="rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                <option value="active">active</option>
+                <option value="graduated">graduated</option>
+                <option value="withdrawn">withdrawn</option>
+              </select>
+              <input name="guardian_name" defaultValue={editingStudent.guardian_name} placeholder="Guardian Name" className="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+              <input name="guardian_phone" defaultValue={editingStudent.guardian_phone} placeholder="Guardian Phone" className="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+              <div className="sm:col-span-2 flex gap-2 pt-1">
+                <Button type="submit" className="flex-1">Save Changes</Button>
+                <Button type="button" variant="outline" onClick={() => setEditingStudent(null)}>Cancel</Button>
+              </div>
+            </form>
+          </Card>
+        </div>
+      )}
 
       {/* Digital ID Card Preview Modal */}
       {idCardStudent && (

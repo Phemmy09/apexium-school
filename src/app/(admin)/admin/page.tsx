@@ -1,8 +1,10 @@
-import { getStaffContext } from '@/lib/auth/session';
+import { getStaffContext, getPendingStaffStatus } from '@/lib/auth/session';
 import { getDbForSchool } from '@/lib/tenant/db';
 import { isLocalPreviewMode } from '@/lib/tenant/local-preview';
+import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { getLedgerService } from '@/lib/ledger';
-import { StaffLoginCard } from '@/components/admin/StaffLoginCard';
+import { StaffLoginCard, type SchoolOption } from '@/components/admin/StaffLoginCard';
+import { PendingApprovalCard } from '@/components/admin/PendingApprovalCard';
 import {
   StaffAdminClient,
   type ApplicationRow,
@@ -30,9 +32,38 @@ export default async function StaffAdminPage({
   const staff = await getStaffContext(requestedSlug);
 
   if (!staff) {
+    const pending = await getPendingStaffStatus();
+    if (pending) {
+      return (
+        <div className="min-h-screen bg-[#faf7f0] px-4 py-16">
+          <PendingApprovalCard info={pending} />
+        </div>
+      );
+    }
+
+    let schools: SchoolOption[] = [];
+    if (!localPreview) {
+      try {
+        const admin = createSupabaseAdminClient();
+        const { data } = await admin
+          .from('schools')
+          .select('id, name, slug')
+          .in('status', ['active', 'trial'])
+          .order('name', { ascending: true })
+          .limit(100);
+        schools = (data ?? []) as SchoolOption[];
+      } catch {
+        schools = [];
+      }
+    }
+
     return (
       <div className="min-h-screen bg-[#faf7f0] px-4 py-16">
-        <StaffLoginCard localPreviewAvailable={localPreview} />
+        <StaffLoginCard
+          localPreviewAvailable={localPreview}
+          allowStaffSignup={!localPreview}
+          schools={schools}
+        />
       </div>
     );
   }

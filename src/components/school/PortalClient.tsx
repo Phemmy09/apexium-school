@@ -47,8 +47,10 @@ export function PortalClient({
   feeItems,
   cbtAssessments,
   elearningLessons,
+  courses = [],
   isLocalPreview = false,
   paymentRef = '',
+  initialAdmNo = '',
 }: {
   schoolSlug: string;
   schoolCode: string;
@@ -60,15 +62,17 @@ export function PortalClient({
   feeItems: FeeItemView[];
   cbtAssessments: PublicCbtItem[];
   elearningLessons: PublicElearningItem[];
+  courses?: Array<{ id: string; name: string; code: string; section: string }>;
   isLocalPreview?: boolean;
   paymentRef?: string;
+  initialAdmNo?: string;
 }) {
   const [selectedFeeId, setSelectedFeeId] = useState(feeItems[0]?.id ?? '');
   const [paying, setPaying] = useState(false);
   const [payError, setPayError] = useState('');
 
   // Native Result Checker State
-  const [admNo, setAdmNo] = useState(isLocalPreview ? 'GTS-2027-001' : '');
+  const [admNo, setAdmNo] = useState(initialAdmNo || (isLocalPreview ? 'GTS-2027-001' : ''));
   const [pinCode, setPinCode] = useState('');
   const [reportError, setReportError] = useState('');
   const [reportLoading, setReportLoading] = useState(false);
@@ -83,7 +87,7 @@ export function PortalClient({
 
   // CBT Exam State
   const [activeCbtId, setActiveCbtId] = useState(cbtAssessments[0]?.id ?? '');
-  const [cbtAdmNo, setCbtAdmNo] = useState(isLocalPreview ? 'GTS-2027-001' : '');
+  const [cbtAdmNo, setCbtAdmNo] = useState(initialAdmNo || (isLocalPreview ? 'GTS-2027-001' : ''));
   const [cbtAnswers, setCbtAnswers] = useState<Record<number, number>>({});
   const [cbtResult, setCbtResult] = useState<{ student_name: string; score: number; total_marks: number } | null>(null);
   const [cbtError, setCbtError] = useState('');
@@ -442,10 +446,45 @@ export function PortalClient({
             <div className="rounded-xl border border-emerald-300 bg-emerald-50/60 p-4 space-y-2 text-sm">
               <strong className="block text-emerald-950">{unlockedLesson.title}</strong>
               <p className="whitespace-pre-line text-xs text-slate-800">{unlockedLesson.content_body}</p>
+              {unlockedLesson.video_url && (
+                unlockedLesson.video_url.endsWith('.mp4') ? (
+                  <video src={unlockedLesson.video_url} controls className="w-full rounded-lg mt-2" />
+                ) : (
+                  <a
+                    href={unlockedLesson.video_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-block text-xs font-bold text-emerald-800 underline pt-1"
+                  >
+                    Open Lesson Video / Resource ↗
+                  </a>
+                )
+              )}
             </div>
           )}
         </Card>
       </div>
+
+      {/* 2B. STUDENT COURSES & CURRICULUM */}
+      {courses.length > 0 && (
+        <Card id="courses" className="space-y-4">
+          <div>
+            <Badge variant="gold">Curriculum &amp; Courses</Badge>
+            <h2 className="font-serif text-2xl font-bold mt-1">Courses Offered ({courses.length})</h2>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+            {courses.map((course) => (
+              <div key={course.id} className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <strong className="text-sm text-slate-900">{course.name}</strong>
+                  {course.code && <Badge variant="neutral">{course.code}</Badge>}
+                </div>
+                <span className="text-[11px] text-slate-500 block">{course.section || 'All Sections'}</span>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
 
       {/* 3. SCHOOL FEES, ONLINE PAYMENT & PRINTABLE RECEIPT LOOKUP */}
       <div id="fees" className="space-y-6">

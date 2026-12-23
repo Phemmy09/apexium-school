@@ -1,6 +1,7 @@
 import 'server-only';
 import { cookies } from 'next/headers';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import {
   isLocalPreviewMode,
   loadLocalPreviewTenant,
@@ -158,4 +159,57 @@ export async function isCurrentUserSuperAdmin(): Promise<{ userId: string } | nu
 
   if (!data) return null;
   return { userId: user.id };
+}
+
+export interface PendingStaffStatus {
+  status: 'pending' | 'rejected';
+  fullName: string;
+  email: string;
+  roleTitle: string;
+  schoolName: string;
+}
+
+export async function getPendingStaffStatus(): Promise<PendingStaffStatus | null> {
+  if (isLocalPreviewMode()) return null;
+
+  const supabase = await createSupabaseServerClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return null;
+
+  const admin = createSupabaseAdminClient();
+  const { data: profile } = await admin
+    .from('staff_profiles')
+    .select('full_name, role_title, is_active, permissions, schools(name)')
+    .eq('user_id', user.id)
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (profile && !profile.is_active) {
+    const perms = (profile.permissions ?? {}) as Record<string, unknown>;
+    const status = perms.approval_status === 'rejected' ? 'rejected' : 'pending';
+    const sch = profile.schools as unknown as { name?: string } | null;
+    return {
+      status,
+      fullName: String(profile.full_name || user.user_metadata?.full_name || 'Staff Member'),
+      email: String(user.email ?? perms.email ?? ''),
+      roleTitle: String(profile.role_title || 'Staff'),
+      schoolName: sch?.name ?? 'Your School',
+    };
+  }
+
+  const metaStatus = user.user_metadata?.approval_status;
+  if (metaStatus === 'pending' || metaStatus === 'rejected') {
+    return {
+      status: metaStatus,
+      fullName: String(user.user_metadata?.full_name || 'Staff Member'),
+      email: String(user.email ?? ''),
+      roleTitle: String(user.user_metadata?.role_title || 'Staff'),
+      schoolName: 'Your School',
+    };
+  }
+
+  return null;
 }
