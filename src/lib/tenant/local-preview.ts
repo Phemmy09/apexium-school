@@ -323,7 +323,7 @@ function buildSeedStore(slug: string): LocalPreviewStore | null {
     {
       id: `${schoolId}-staff-1`,
       school_id: schoolId,
-      full_name: 'Mrs. Bukola Aladelusi',
+      full_name: 'Mrs. Busola Aladelusi',
       role_title: 'Founder & Proprietress',
       phone: '+2348133540220',
       assigned_classes: ['All Classes'],
@@ -370,7 +370,7 @@ function buildSeedStore(slug: string): LocalPreviewStore | null {
       school_id: schoolId,
       person_type: 'staff',
       person_id: `${schoolId}-staff-1`,
-      person_name: 'Mrs. Bukola Aladelusi',
+      person_name: 'Mrs. Busola Aladelusi',
       class_name: 'Administration',
       attendance_date: today,
       time_in: `${today}T07:35:00.000Z`,

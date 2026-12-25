@@ -10,7 +10,7 @@
    ```bash
    npm run onboard-school -- ./schools/golden-triumphant.json
    ```
-   This validates the JSON manifest with Zod, creates the school row, uploads the logo, Mrs. Bukola Aladelusi's portrait, and Career Day gallery images into `school-public/{school_id}/...`, invites `busolaaladelusi@gmail.com` as `owner`, and seeds the September 2027 admission session, 3 academic programs, fee items, and starter notices.
+   This validates the JSON manifest with Zod, creates the school row, uploads the logo, Mrs. Busola Aladelusi's portrait, and Career Day gallery images into `school-public/{school_id}/...`, invites `busolaaladelusi@gmail.com` as `owner`, and seeds the September 2027 admission session, 3 academic programs, fee items, and starter notices.
 4. Start locally:
    ```bash
    npm run dev

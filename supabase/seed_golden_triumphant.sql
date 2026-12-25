@@ -44,7 +44,7 @@ begin
     insert into public.leadership_profiles (school_id, full_name, title, bio, email, sort_order)
     values (
       v_school_id,
-      'Mrs. Bukola Aladelusi',
+      'Mrs. Busola Aladelusi',
       'Founder & Proprietress',
       'Welcome to Golden Triumphant Montessori School and Golden Triumphant College in Papalanto, Ewekoro. Our commitment is to nurture every child from Creche, Reception, and Montessori Nursery through Basic 1–6 and Secondary College (JSS1–S.S III) with academic excellence, character formation, practical confidence, and modern digital readiness—truly building Education: The Golden Legacy.',
       'busolaaladelusi@gmail.com',
