@@ -1,8 +1,6 @@
 import { notFound } from 'next/navigation';
 import { getCurrentSchool, getPublicAssetUrl } from '@/lib/tenant/resolve';
 import { getDbForSchool } from '@/lib/tenant/db';
-import { Card } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
 
 export const revalidate = 60;
 
@@ -26,66 +24,88 @@ export default async function SchoolAboutPage({
     .limit(20);
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-14 space-y-12">
-      <div className="space-y-3">
-        <Badge variant="gold">Complete School Profile</Badge>
-        <h1 className="font-serif text-4xl font-bold">
-          About {school.name} {school.secondary_name ? `& ${school.secondary_name}` : ''}
-        </h1>
-        {settings.motto && <p className="font-serif text-xl italic text-amber-800">{settings.motto}</p>}
-        <p className="text-slate-600 max-w-3xl">{settings.same_campus_note || settings.campus_address}</p>
-      </div>
+    <div className="bg-white text-[#1D2430]">
+      <section className="bg-[#132238] text-white py-16 sm:py-20">
+        <div className="mx-auto max-w-6xl px-4 space-y-3">
+          <h1 className="font-serif font-normal text-4xl sm:text-5xl text-white">
+            About {school.name}
+          </h1>
+          {settings.motto && (
+            <p className="font-serif italic text-xl text-[#E6D6B8]">{settings.motto}</p>
+          )}
+        </div>
+      </section>
 
-      <div className="grid gap-6 md:grid-cols-2">
-        <Card>
-          <Badge variant="gold">Vision</Badge>
-          <h2 className="font-serif text-2xl font-bold mt-3 mb-2">Our Vision</h2>
-          <p className="text-slate-600">{settings.vision}</p>
-        </Card>
-        <Card>
-          <Badge variant="gold">Mission</Badge>
-          <h2 className="font-serif text-2xl font-bold mt-3 mb-2">Our Mission</h2>
-          <p className="text-slate-600">{settings.mission}</p>
-        </Card>
-      </div>
+      <div className="mx-auto max-w-6xl px-4 py-16 sm:py-20 space-y-20">
+        {(settings.same_campus_note || settings.campus_address) && (
+          <p className="font-serif text-2xl sm:text-3xl leading-relaxed text-[#132238] max-w-3xl">
+            {settings.same_campus_note || settings.campus_address}
+          </p>
+        )}
 
-      <div className="space-y-6">
-        <h2 className="font-serif text-3xl font-bold">School Leadership</h2>
-        <div className="grid gap-6 md:grid-cols-2">
-          {(leaders ?? []).map((leader) => {
-            const photoUrl = getPublicAssetUrl(leader.photo_path);
-            return (
-              <Card key={leader.id} className="flex flex-col sm:flex-row gap-5 items-start">
-                {photoUrl && (
-                  <img
-                    src={photoUrl}
-                    alt={leader.full_name}
-                    className="w-28 h-36 rounded-xl object-cover object-top shrink-0 border-2 border-amber-500"
-                  />
-                )}
-                <div className="space-y-2">
-                  <h3 className="text-lg font-bold">{leader.full_name}</h3>
-                  <p className="text-xs font-bold uppercase tracking-wide text-amber-800">{leader.title}</p>
-                  <p className="text-sm text-slate-600">{leader.bio}</p>
-                  {leader.email && (
-                    <p className="text-xs text-slate-700">
-                      Email:{' '}
-                      <a href={`mailto:${leader.email}`} className="font-semibold underline">
-                        {leader.email}
-                      </a>
-                    </p>
-                  )}
-                </div>
-              </Card>
-            );
-          })}
+        <div className="grid gap-12 md:grid-cols-2 border-t border-[#DDD7CC] pt-12">
+          <div className="space-y-3">
+            <p className="text-[10px] uppercase tracking-[0.2em] text-[#9E2A4B]">Vision</p>
+            <h2 className="font-serif font-normal text-3xl text-[#132238]">Our Vision</h2>
+            <p className="text-sm text-[#4F5A69] leading-[1.8]">{settings.vision}</p>
+          </div>
+          <div className="space-y-3">
+            <p className="text-[10px] uppercase tracking-[0.2em] text-[#9E2A4B]">Mission</p>
+            <h2 className="font-serif font-normal text-3xl text-[#132238]">Our Mission</h2>
+            <p className="text-sm text-[#4F5A69] leading-[1.8]">{settings.mission}</p>
+          </div>
+        </div>
+
+        {(leaders ?? []).length > 0 && (
+          <div className="space-y-10 border-t border-[#DDD7CC] pt-12">
+            <h2 className="font-serif font-normal text-3xl sm:text-4xl text-[#132238]">
+              Leadership
+            </h2>
+            <div className="grid gap-12 md:grid-cols-2">
+              {(leaders ?? []).map((leader) => {
+                const photoUrl = getPublicAssetUrl(leader.photo_path);
+                return (
+                  <article key={leader.id} className="flex flex-col sm:flex-row gap-6 items-start">
+                    {photoUrl && (
+                      <div className="bg-[#F6F4EF] p-2 shrink-0 w-36">
+                        <img
+                          src={photoUrl}
+                          alt={leader.full_name}
+                          className="w-full aspect-[4/5] object-cover object-top"
+                        />
+                      </div>
+                    )}
+                    <div className="space-y-2">
+                      <h3 className="font-serif text-2xl text-[#132238]">{leader.full_name}</h3>
+                      <p className="text-[10px] uppercase tracking-[0.18em] text-[#9E2A4B]">
+                        {leader.title}
+                      </p>
+                      <p className="text-sm text-[#4F5A69] leading-relaxed">{leader.bio}</p>
+                      {leader.email && (
+                        <p className="text-xs text-[#4F5A69] pt-1">
+                          <a
+                            href={`mailto:${leader.email}`}
+                            className="underline underline-offset-4 hover:text-[#132238]"
+                          >
+                            {leader.email}
+                          </a>
+                        </p>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        <div className="border-t border-[#DDD7CC] pt-8 max-w-3xl">
+          <h3 className="text-[11px] uppercase tracking-[0.18em] text-[#7A8390] mb-2">
+            Data Protection &amp; Privacy
+          </h3>
+          <p className="text-xs text-[#4F5A69] leading-relaxed">{settings.privacy_notice}</p>
         </div>
       </div>
-
-      <Card className="bg-slate-50">
-        <h3 className="font-bold text-slate-900 mb-1">Data Protection &amp; Privacy Notice (NDPA)</h3>
-        <p className="text-sm text-slate-600">{settings.privacy_notice}</p>
-      </Card>
     </div>
   );
 }

@@ -1,6 +1,5 @@
 import Link from 'next/link';
 import { headers } from 'next/headers';
-import { ArrowLeft, ShieldCheck } from 'lucide-react';
 import { PublicOnboardForm } from '@/components/platform/PublicOnboardForm';
 import { getPublicEnv } from '@/lib/env';
 import { detectVisitorRegionFromHeaders } from '@/lib/geo/detect-server';
@@ -32,20 +31,28 @@ export default async function OnboardSchoolPage({
   const initialCycle: BillingCycle = sp.cycle === 'annual' ? 'annual' : 'monthly';
 
   return (
-    <div className="min-h-screen bg-[#0D1017] text-slate-100 py-8 px-4 sm:py-16">
-      <div className="mx-auto max-w-3xl space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-amber-300 hover:text-amber-200"
-          >
-            <ArrowLeft className="h-4 w-4" /> Back to Apexium Home
-          </Link>
-          <span className="inline-flex items-center gap-1.5 text-xs text-emerald-400">
-            <ShieldCheck className="h-4 w-4 shrink-0" /> {region.countryName} • {region.complianceLabel}
-          </span>
+    <div className="min-h-screen bg-[#F6F4EF] text-[#1D2430]">
+      <header className="bg-[#132238] text-white border-b border-white/10">
+        <div className="mx-auto max-w-4xl px-4 py-10 sm:py-12 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 text-[11px] uppercase tracking-[0.18em] text-white/75">
+            <Link href="/" className="hover:text-white transition-colors">
+              &larr; Apexium Schools
+            </Link>
+            <span className="text-[#E6D6B8]">
+              {region.countryName} &middot; {region.complianceLabel}
+            </span>
+          </div>
+          <h1 className="font-serif font-normal text-3xl sm:text-5xl text-white">
+            Register Your School
+          </h1>
+          <p className="text-sm text-white/80 max-w-2xl leading-relaxed">
+            Establish your school website, admissions desk, parent portal, and accounts office.
+            Every new school begins with a complimentary 90-day trial.
+          </p>
         </div>
+      </header>
 
+      <main className="mx-auto max-w-4xl px-4 py-10 sm:py-14 space-y-8">
         <PublicOnboardForm
           platformDomain={domain}
           initialRegion={region}
@@ -54,38 +61,36 @@ export default async function OnboardSchoolPage({
           hasExplicitTier={hasExplicitTier}
         />
 
-        <div className="text-center text-xs text-slate-400 space-y-1.5">
+        <div className="text-center text-xs text-[#4F5A69] space-y-2 pb-6">
           <p>
-            Already have an account?{' '}
-            <Link href="/admin" className="text-amber-300 font-semibold hover:underline">
-              Sign in to your Staff Admin Dashboard
+            Already registered?{' '}
+            <Link href="/admin" className="text-[#132238] underline underline-offset-4">
+              Staff Sign In
+            </Link>{' '}
+            &middot;{' '}
+            <Link href="/s/golden-triumphant" className="text-[#132238] underline underline-offset-4">
+              View Case Study
             </Link>
-            . Want to see a live campus first?{' '}
-            <Link href="/s/golden-triumphant" className="text-amber-300 font-semibold hover:underline">
-              Explore Golden Triumphant School
-            </Link>
-            .
           </p>
           <p>
-            Need help onboarding?{' '}
+            Assistance:{' '}
             <a
               href={`https://wa.me/14245460129?text=${encodeURIComponent(
-                `Hello Apexium School OS, I would like help onboarding my school from ${region.countryName} (${region.currency}).`
+                `Hello Apexium Schools, I would like assistance registering my school in ${region.countryName}.`
               )}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-emerald-400 font-semibold hover:underline"
+              className="text-[#132238] underline underline-offset-4"
             >
               WhatsApp +1 424 546 0129
             </a>{' '}
-            or email{' '}
-            <a href="mailto:info@apexium.com.ng" className="text-amber-300 font-semibold hover:underline">
+            &middot;{' '}
+            <a href="mailto:info@apexium.com.ng" className="text-[#132238] underline underline-offset-4">
               info@apexium.com.ng
             </a>
-            .
           </p>
         </div>
-      </div>
+      </main>
     </div>
   );
 }

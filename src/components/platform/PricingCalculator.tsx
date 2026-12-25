@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, CheckCircle2, Globe2, Mail, MessageCircle, Sparkles } from 'lucide-react';
 import {
   ORDERED_TIER_IDS,
   SUBSCRIPTION_TIERS,
@@ -16,7 +15,6 @@ import {
   inferCountryFromTimezone,
   type VisitorRegionProfile,
 } from '@/lib/geo/region';
-import { Badge } from '@/components/ui/badge';
 
 export function PricingCalculator({
   initialRegion,
@@ -27,7 +25,6 @@ export function PricingCalculator({
   const [activeRegion, setActiveRegion] = useState<VisitorRegionProfile>(initialRegion);
   const [userPickedRegion, setUserPickedRegion] = useState(false);
 
-  // If server fell back without an edge geo header (e.g., local dev), refine using browser timezone.
   useEffect(() => {
     if (userPickedRegion || initialRegion.detectedVia !== 'fallback') return;
     try {
@@ -62,57 +59,59 @@ export function PricingCalculator({
     : activeRegion.countryName;
 
   const customWhatsappUrl = `https://wa.me/14245460129?text=${encodeURIComponent(
-    `Hello Apexium School OS, I am inquiring from ${activeRegion.countryName} (${activeRegion.currency}) about a Custom Build for my school group.`
+    `Hello Apexium Schools, I am inquiring from ${activeRegion.countryName} (${activeRegion.currency}) about a bespoke arrangement for our school group.`
   )}`;
 
   return (
-    <section id="pricing" className="space-y-8">
-      <div className="flex flex-wrap items-end justify-between gap-6">
-        <div className="space-y-2 max-w-2xl">
-          <Badge variant="gold" className="bg-amber-400/15 text-amber-300 border-amber-400/40">
-            90-Day Free Full-Access Trial • 4 Transparent Tiers
-          </Badge>
-          <h2 className="font-serif text-3xl sm:text-4xl font-bold text-white">
-            World-Class School OS Pricing That Grows With You
+    <div className="space-y-12">
+      <div className="flex flex-wrap items-end justify-between gap-8 border-b border-[#DDD7CC] pb-8">
+        <div className="space-y-3 max-w-2xl">
+          <div className="h-px w-10 bg-[#9E2A4B]" />
+          <h2 className="font-serif font-normal text-3xl sm:text-5xl text-[#132238]">
+            Fees &amp; Plans
           </h2>
-          <p className="text-sm text-slate-300">
-            Every school enjoys <strong>all features free for 3 months (90 days)</strong> with no
-            card required. Prices below are automatically localized for{' '}
-            <strong className="text-amber-300">
+          <p className="text-sm text-[#4F5A69] leading-relaxed">
+            Every school begins with a complimentary 90-day trial. Figures are displayed for{' '}
+            <span className="text-[#132238] font-semibold">
               {locationLabel} ({activeRegion.currencySymbol} {activeRegion.currency})
-            </strong>{' '}
-            — switch location anytime.
+            </span>
+            .
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/40 bg-slate-900 px-3 py-2 text-xs font-bold text-amber-200">
-            <Globe2 className="h-3.5 w-3.5 text-amber-300 shrink-0" />
-            <span className="sr-only">Select country and currency</span>
-            <select
-              aria-label="Select location and currency"
-              value={isCustomIntlDetected ? activeRegion.countryCode : activeRegion.profileId === 'INTL' ? 'ZZ' : activeRegion.profileId}
-              onChange={(e) => handleRegionSelect(e.target.value)}
-              className="bg-slate-900 text-xs font-bold text-amber-200 outline-none cursor-pointer"
-            >
-              {isCustomIntlDetected && (
-                <option value={activeRegion.countryCode} className="bg-slate-900 text-white">
-                  {activeRegion.countryName} ({activeRegion.currencySymbol} {activeRegion.currency})
-                </option>
-              )}
-              {SELECTABLE_REGIONS.map((reg) => (
-                <option key={reg.profileId} value={reg.countryCode} className="bg-slate-900 text-white">
-                  {reg.label} ({reg.currency})
-                </option>
-              ))}
-            </select>
-          </label>
-          <div className="inline-flex rounded-xl border border-amber-400/40 bg-slate-900 p-1 text-xs font-bold">
+        <div className="flex flex-wrap items-center gap-3">
+          <select
+            aria-label="Select location and currency"
+            value={
+              isCustomIntlDetected
+                ? activeRegion.countryCode
+                : activeRegion.profileId === 'INTL'
+                  ? 'ZZ'
+                  : activeRegion.profileId
+            }
+            onChange={(e) => handleRegionSelect(e.target.value)}
+            className="border border-[#CFC8BC] bg-white px-3 py-2 text-xs text-[#1D2430] uppercase tracking-[0.12em] outline-none cursor-pointer"
+          >
+            {isCustomIntlDetected && (
+              <option value={activeRegion.countryCode}>
+                {activeRegion.countryName} ({activeRegion.currency})
+              </option>
+            )}
+            {SELECTABLE_REGIONS.map((reg) => (
+              <option key={reg.profileId} value={reg.countryCode}>
+                {reg.label} ({reg.currency})
+              </option>
+            ))}
+          </select>
+
+          <div className="inline-flex border border-[#CFC8BC] text-[11px] uppercase tracking-[0.14em]">
             <button
               type="button"
               onClick={() => setCycle('monthly')}
-              className={`rounded-lg px-4 py-2 cursor-pointer transition ${
-                cycle === 'monthly' ? 'bg-amber-400 text-slate-950' : 'text-slate-300 hover:text-white'
+              className={`px-4 py-2 cursor-pointer transition-colors ${
+                cycle === 'monthly'
+                  ? 'bg-[#132238] text-white'
+                  : 'bg-white text-[#4F5A69] hover:text-[#132238]'
               }`}
             >
               Monthly
@@ -120,130 +119,151 @@ export function PricingCalculator({
             <button
               type="button"
               onClick={() => setCycle('annual')}
-              className={`rounded-lg px-4 py-2 cursor-pointer transition ${
-                cycle === 'annual' ? 'bg-amber-400 text-slate-950' : 'text-slate-300 hover:text-white'
+              className={`px-4 py-2 cursor-pointer transition-colors ${
+                cycle === 'annual'
+                  ? 'bg-[#132238] text-white'
+                  : 'bg-white text-[#4F5A69] hover:text-[#132238]'
               }`}
             >
-              Annual (2 Months Free)
+              Annual
             </button>
           </div>
         </div>
       </div>
 
-      <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4 items-stretch">
+      <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-4 items-stretch">
         {ORDERED_TIER_IDS.map((tierId) => {
           const tier = SUBSCRIPTION_TIERS[tierId];
           const isCustom = tierId === 'custom';
+          const isFeatured = Boolean(tier.popular);
 
           return (
             <div
               key={tier.id}
-              className={`flex flex-col rounded-2xl border p-6 space-y-5 transition ${
-                tier.popular
-                  ? 'border-amber-400 bg-gradient-to-b from-amber-500/15 via-slate-900 to-slate-950 shadow-xl ring-1 ring-amber-400/40'
-                  : 'border-white/15 bg-slate-900/80 hover:border-amber-400/40'
+              className={`flex flex-col p-7 border ${
+                isFeatured
+                  ? 'bg-[#132238] border-[#132238] text-white'
+                  : 'bg-[#F6F4EF]/50 border-[#DDD7CC] text-[#1D2430]'
               }`}
             >
-              <div className="space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <Badge
-                    variant="gold"
-                    className={
-                      tier.popular
-                        ? 'bg-amber-400 text-slate-950 border-amber-300 font-bold'
-                        : 'bg-white/10 text-amber-300 border-white/15'
-                    }
-                  >
-                    {tier.badge}
-                  </Badge>
-                  {!isCustom && (
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-400">
-                      90 Days Free
-                    </span>
-                  )}
-                </div>
-                <h3 className="font-serif text-2xl font-bold text-white">{tier.name}</h3>
-                <p className="text-xs text-slate-300 min-h-[34px]">{tier.tagline}</p>
+              <div className="space-y-2 pb-6 border-b border-current/15">
+                <p
+                  className={`text-[10px] uppercase tracking-[0.2em] ${
+                    isFeatured ? 'text-[#E6D6B8]' : 'text-[#9E2A4B]'
+                  }`}
+                >
+                  {tier.badge}
+                </p>
+                <h3
+                  className={`font-serif font-normal text-3xl ${
+                    isFeatured ? 'text-white' : 'text-[#132238]'
+                  }`}
+                >
+                  {tier.name}
+                </h3>
+                <p
+                  className={`text-xs leading-relaxed min-h-[38px] ${
+                    isFeatured ? 'text-white/75' : 'text-[#4F5A69]'
+                  }`}
+                >
+                  {tier.tagline}
+                </p>
               </div>
 
-              <div className="border-y border-white/10 py-4">
+              <div className="py-6 border-b border-current/15">
                 {isCustom ? (
                   <div>
-                    <span className="font-serif text-3xl font-bold text-white">Custom</span>
-                    <span className="block text-[11px] text-slate-400 mt-0.5">
-                      Tailored quote &amp; SLA for {activeRegion.countryName}
+                    <span className="font-serif text-3xl">By Enquiry</span>
+                    <span className="block text-[11px] text-[#7A8390] mt-1">
+                      Tailored for {activeRegion.countryName}
                     </span>
                   </div>
                 ) : (
                   <div>
-                    <div className="flex items-baseline gap-1">
-                      <span className="font-serif text-3xl font-bold text-white">
+                    <div className="flex items-baseline gap-1.5">
+                      <span className="font-serif text-4xl">
                         {formatRegionalTierPrice(activeRegion, tierId, cycle)}
                       </span>
-                      <span className="text-xs text-slate-400">
+                      <span
+                        className={`text-xs ${
+                          isFeatured ? 'text-white/70' : 'text-[#7A8390]'
+                        }`}
+                      >
                         / {cycle === 'annual' ? 'year' : 'month'}
                       </span>
                     </div>
-                    {cycle === 'annual' && (
-                      <span className="block text-[11px] text-emerald-400 font-semibold mt-0.5">
-                        Save 2 months ({formatRegionalAmount(activeRegion.tierPrices[tierId].monthly * 2, activeRegion.currency)}) every year
-                      </span>
-                    )}
-                    {activeRegion.currency !== 'NGN' && (
-                      <span className="block text-[10px] text-slate-400 mt-0.5">
-                        Local price for {activeRegion.countryName} • Billed securely via Paystack
-                      </span>
-                    )}
-                    <div className="mt-2 inline-flex items-center gap-1 text-[11px] text-amber-300 font-medium">
-                      <Sparkles className="h-3 w-3" />{' '}
-                      {(tier.aiCredits ?? 0).toLocaleString()} AI credits / month
-                    </div>
+                    <p
+                      className={`text-[11px] mt-1.5 ${
+                        isFeatured ? 'text-[#E6D6B8]' : 'text-[#4F5A69]'
+                      }`}
+                    >
+                      {cycle === 'annual'
+                        ? `Two months complimentary (${formatRegionalAmount(
+                            activeRegion.tierPrices[tierId].monthly * 2,
+                            activeRegion.currency
+                          )} saved)`
+                        : '90 days complimentary on registration'}
+                    </p>
                   </div>
                 )}
               </div>
 
-              <ul className="space-y-2.5 text-xs text-slate-200 flex-1">
+              <ul
+                className={`py-6 space-y-2.5 text-xs leading-relaxed flex-1 ${
+                  isFeatured ? 'text-white/85' : 'text-[#4F5A69]'
+                }`}
+              >
                 {tier.highlights.map((item) => (
-                  <li key={item} className="flex items-start gap-2">
-                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400 shrink-0 mt-0.5" />
+                  <li key={item} className="flex items-baseline gap-2.5">
+                    <span
+                      className={`font-serif ${
+                        isFeatured ? 'text-[#C4A56A]' : 'text-[#9E2A4B]'
+                      }`}
+                    >
+                      &mdash;
+                    </span>
                     <span>{item}</span>
                   </li>
                 ))}
               </ul>
 
               {isCustom ? (
-                <div className="space-y-2 pt-2">
+                <div className="space-y-2.5 pt-2">
                   <a
                     href={customWhatsappUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-500 transition"
+                    className="block w-full bg-[#132238] px-4 py-3 text-center text-[11px] uppercase tracking-[0.16em] font-semibold text-white hover:bg-[#1E3354] transition-colors"
                   >
-                    <MessageCircle className="h-4 w-4" /> Chat on WhatsApp
+                    WhatsApp Enquiry
                   </a>
                   <a
-                    href={`mailto:info@apexium.com.ng?subject=${encodeURIComponent(`Apexium Custom Build Inquiry (${activeRegion.countryName})`)}`}
-                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-amber-400/40 px-4 py-2 text-xs font-semibold text-amber-200 hover:bg-white/10 transition"
+                    href={`mailto:info@apexium.com.ng?subject=${encodeURIComponent(
+                      `Apexium Bespoke School Enquiry (${activeRegion.countryName})`
+                    )}`}
+                    className="block w-full border border-[#132238] px-4 py-2.5 text-center text-[11px] uppercase tracking-[0.16em] font-semibold text-[#132238] hover:bg-[#132238] hover:text-white transition-colors"
                   >
-                    <Mail className="h-3.5 w-3.5" /> Email Sales
+                    Email Office
                   </a>
                 </div>
               ) : (
                 <Link
-                  href={`/onboard?tier=${tier.id}&cycle=${cycle}&country=${encodeURIComponent(activeRegion.countryCode)}`}
-                  className={`inline-flex w-full items-center justify-center gap-1.5 rounded-xl px-4 py-3 text-xs font-bold transition ${
-                    tier.popular
-                      ? 'bg-amber-400 text-slate-950 hover:bg-amber-300'
-                      : 'border border-amber-400/40 bg-white/5 text-amber-200 hover:bg-white/15'
+                  href={`/onboard?tier=${tier.id}&cycle=${cycle}&country=${encodeURIComponent(
+                    activeRegion.countryCode
+                  )}`}
+                  className={`block w-full px-4 py-3 text-center text-[11px] uppercase tracking-[0.16em] font-semibold transition-colors ${
+                    isFeatured
+                      ? 'bg-white text-[#132238] hover:bg-[#F6F4EF]'
+                      : 'border border-[#132238] text-[#132238] hover:bg-[#132238] hover:text-white'
                   }`}
                 >
-                  Start Free on {tier.name} <ArrowRight className="h-3.5 w-3.5" />
+                  Select {tier.name}
                 </Link>
               )}
             </div>
           );
         })}
       </div>
-    </section>
+    </div>
   );
 }

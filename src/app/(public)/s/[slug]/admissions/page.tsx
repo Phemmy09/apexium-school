@@ -1,7 +1,6 @@
 import { notFound } from 'next/navigation';
 import { getCurrentSchool } from '@/lib/tenant/resolve';
 import { getDbForSchool } from '@/lib/tenant/db';
-import { Badge } from '@/components/ui/badge';
 import { AdmissionsClient } from '@/components/school/AdmissionsClient';
 
 export const revalidate = 60;
@@ -41,23 +40,26 @@ export default async function AdmissionsPage({
   }));
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-14 space-y-8">
-      <div className="space-y-2">
-        <Badge variant="gold">Online Admissions</Badge>
-        <h1 className="font-serif text-4xl font-bold">Student Admissions &amp; Registration</h1>
-        <p className="text-slate-600 max-w-3xl">
-          Submit your application online for {ctx.school.name}
-          {ctx.school.secondary_name ? ` and ${ctx.school.secondary_name}` : ''}.
-        </p>
-      </div>
+    <div className="bg-[#F6F4EF] text-[#1D2430]">
+      <section className="bg-[#132238] text-white py-16 sm:py-20">
+        <div className="mx-auto max-w-6xl px-4 space-y-3">
+          <h1 className="font-serif font-normal text-4xl sm:text-5xl text-white">Admissions</h1>
+          <p className="text-base text-white/80 max-w-2xl">
+            Submit an application for {ctx.school.name}
+            {ctx.school.secondary_name ? ` and ${ctx.school.secondary_name}` : ''}.
+          </p>
+        </div>
+      </section>
 
-      <AdmissionsClient
-        schoolSlug={ctx.school.slug}
-        schoolName={ctx.school.name}
-        privacyNotice={ctx.settings.privacy_notice}
-        sessions={sessionsRes.data ?? []}
-        programs={programs}
-      />
+      <div className="mx-auto max-w-6xl px-4 py-14 sm:py-16">
+        <AdmissionsClient
+          schoolSlug={ctx.school.slug}
+          schoolName={ctx.school.name}
+          privacyNotice={ctx.settings.privacy_notice}
+          sessions={sessionsRes.data ?? []}
+          programs={programs}
+        />
+      </div>
     </div>
   );
 }

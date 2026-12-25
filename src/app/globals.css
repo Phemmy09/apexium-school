@@ -1,14 +1,14 @@
 @import "tailwindcss";
 
 @theme inline {
-  --font-sans: var(--font-plus-jakarta), ui-sans-serif, system-ui, sans-serif;
-  --font-serif: var(--font-cormorant), Georgia, serif;
+  --font-sans: var(--font-source-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-eb-garamond), Georgia, serif;
 }
 
 body {
   font-family: var(--font-sans);
-  background-color: #faf7f0;
-  color: #161b26;
+  background-color: #f6f4ef;
+  color: #1d2430;
 }
 
 :where(
@@ -16,10 +16,10 @@ body {
   textarea,
   select
 ) {
-  color: #0f172a;
+  color: #1d2430;
 }
 
 :where(input, textarea)::placeholder {
-  color: #94a3b8;
+  color: #8a93a0;
   opacity: 1;
 }

@@ -3,7 +3,6 @@ import { getCurrentSchool } from '@/lib/tenant/resolve';
 import { getDbForSchool } from '@/lib/tenant/db';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { isLocalPreviewMode } from '@/lib/tenant/local-preview';
-import { Badge } from '@/components/ui/badge';
 import { PortalClient } from '@/components/school/PortalClient';
 
 export const revalidate = 60;
@@ -104,16 +103,20 @@ export default async function SchoolPortalPage({
   }));
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-14 space-y-8">
-      <div className="space-y-2">
-        <Badge variant="gold">Connected School Portal</Badge>
-        <h1 className="font-serif text-4xl font-bold">Results, CBT, e-Learning &amp; School Fees</h1>
-        <p className="text-slate-600 max-w-3xl">
-          Check verified report cards, take CBT quizzes &amp; lessons, and pay school fees with instant printable receipts for {ctx.school.name}.
-        </p>
-      </div>
+    <div className="bg-[#F6F4EF] text-[#1D2430]">
+      <section className="bg-[#132238] text-white py-16 sm:py-20">
+        <div className="mx-auto max-w-6xl px-4 space-y-3">
+          <h1 className="font-serif font-normal text-4xl sm:text-5xl text-white">
+            Parent &amp; Student Portal
+          </h1>
+          <p className="text-base text-white/80 max-w-2xl">
+            Academic reports, examinations, learning resources, and school fees for {ctx.school.name}.
+          </p>
+        </div>
+      </section>
 
-      <PortalClient
+      <div className="mx-auto max-w-6xl px-4 py-14 sm:py-16">
+        <PortalClient
         schoolSlug={ctx.school.slug}
         schoolCode={ctx.settings.school_code}
         paystackEnabled={Boolean(ctx.settings.feature_flags?.paystack_enabled)}
@@ -129,6 +132,7 @@ export default async function SchoolPortalPage({
         paymentRef={paymentRef ?? ''}
         initialAdmNo={initialAdmNo ?? ''}
       />
+      </div>
     </div>
   );
 }

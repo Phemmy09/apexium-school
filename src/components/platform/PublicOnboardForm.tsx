@@ -2,19 +2,6 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import {
-  CheckCircle2,
-  Globe,
-  Globe2,
-  LayoutDashboard,
-  GraduationCap,
-  ArrowRight,
-  Sparkles,
-  ShieldCheck,
-} from 'lucide-react';
-import { Card } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import { TurnstileWidget } from '@/components/security/TurnstileWidget';
 import {
   SUBSCRIPTION_TIERS,
@@ -43,7 +30,7 @@ function slugify(value: string): string {
 }
 
 const INPUT_CLASS =
-  'w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-400/30';
+  'w-full min-w-0 border border-[#CFC8BC] bg-white px-3.5 py-2.5 text-sm text-[#1D2430] placeholder:text-[#8A93A0] focus:border-[#132238] focus:outline-none';
 
 export function PublicOnboardForm({
   platformDomain,
@@ -179,7 +166,7 @@ export function PublicOnboardForm({
       };
 
       if (!res.ok || !json.ok || !json.data) {
-        throw new Error(json.error?.message || 'Could not launch school workspace.');
+        throw new Error(json.error?.message || 'Could not establish school workspace.');
       }
 
       form.reset();
@@ -201,7 +188,7 @@ export function PublicOnboardForm({
           `${localizedPrice}/${cycle === 'annual' ? 'year' : 'month'}`,
       });
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Onboarding failed.');
+      setErrorMsg(err instanceof Error ? err.message : 'Registration failed.');
     } finally {
       setSubmitting(false);
     }
@@ -209,145 +196,132 @@ export function PublicOnboardForm({
 
   if (result) {
     return (
-      <Card className="border-emerald-400/50 bg-emerald-50 text-slate-900 p-5 sm:p-8 space-y-6 overflow-hidden">
-        <div className="flex items-start gap-3">
-          <div className="h-11 w-11 rounded-2xl bg-emerald-600 text-white grid place-items-center shrink-0">
-            <CheckCircle2 className="h-6 w-6" />
-          </div>
-          <div className="min-w-0">
-            <Badge variant="emerald">
-              {result.tierName} Plan ({result.billingCycle}) • 90-Day Free Trial Active
-            </Badge>
-            <h2 className="font-serif text-2xl sm:text-3xl font-bold text-slate-950 mt-2">
-              {result.name} Is Now Live!
-            </h2>
-            <p className="text-sm text-slate-700 mt-1">
-              A welcome email with your live URLs and setup guide has been sent to{' '}
-              <strong className="break-all">{result.ownerEmail}</strong>.
-            </p>
-          </div>
+      <div className="bg-white border border-[#DDD7CC] p-6 sm:p-10 space-y-8 text-[#1D2430] overflow-hidden">
+        <div className="space-y-3 border-b border-[#DDD7CC] pb-6">
+          <div className="h-px w-10 bg-[#9E2A4B]" />
+          <p className="text-[10px] uppercase tracking-[0.22em] text-[#9E2A4B]">
+            {result.tierName} Plan ({result.billingCycle}) &middot; 90-Day Trial Active
+          </p>
+          <h2 className="font-serif font-normal text-3xl sm:text-4xl text-[#132238]">
+            {result.name} Is Now Established
+          </h2>
+          <p className="text-sm text-[#4F5A69] leading-relaxed">
+            Confirmation and access instructions have been sent to{' '}
+            <strong className="text-[#1D2430] break-all">{result.ownerEmail}</strong>.
+          </p>
         </div>
 
-        <div className="rounded-xl border border-emerald-300 bg-white p-4 grid gap-3 sm:grid-cols-3 text-xs">
+        <dl className="grid gap-6 sm:grid-cols-3 text-sm">
           <div>
-            <div className="text-slate-500 font-medium">Selected Plan</div>
-            <div className="font-bold text-slate-950 mt-0.5">
+            <dt className="text-[10px] uppercase tracking-[0.18em] text-[#7A8390]">Selected Plan</dt>
+            <dd className="font-serif text-xl text-[#132238] mt-1">
               {result.tierName} ({result.billingCycle})
-            </div>
+            </dd>
           </div>
           <div>
-            <div className="text-slate-500 font-medium">AI Credits Provisioned</div>
-            <div className="font-bold text-amber-800 mt-0.5 inline-flex items-center gap-1">
-              <Sparkles className="h-3.5 w-3.5" /> {result.aiCreditsGranted.toLocaleString()} credits
-            </div>
+            <dt className="text-[10px] uppercase tracking-[0.18em] text-[#7A8390]">
+              Preparation Allowance
+            </dt>
+            <dd className="font-serif text-xl text-[#132238] mt-1">
+              {result.aiCreditsGranted.toLocaleString()} units
+            </dd>
           </div>
           <div>
-            <div className="text-slate-500 font-medium">After 90-Day Free Trial</div>
-            <div className="font-bold text-slate-950 mt-0.5">
+            <dt className="text-[10px] uppercase tracking-[0.18em] text-[#7A8390]">
+              After 90-Day Trial
+            </dt>
+            <dd className="font-serif text-xl text-[#132238] mt-1">
               {result.postTrialPriceLabel} ({result.currencyCode})
-            </div>
+            </dd>
           </div>
-        </div>
+        </dl>
 
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-3 pt-2">
           <Link
             href={`/s/${result.slug}`}
-            className="rounded-xl bg-slate-950 text-white p-4 space-y-2 hover:bg-slate-800 transition min-w-0"
+            className="bg-[#132238] text-white p-5 space-y-1.5 hover:bg-[#1E3354] transition-colors min-w-0"
           >
-            <Globe className="h-5 w-5 text-amber-300" />
-            <div className="font-bold text-sm">Public School Website</div>
-            <div className="text-xs text-slate-300 break-all">/s/{result.slug}</div>
+            <span className="block text-[10px] uppercase tracking-[0.18em] text-[#E6D6B8]">
+              Public Site
+            </span>
+            <span className="block font-serif text-xl">School Website</span>
+            <span className="block text-xs text-white/70 break-all">/s/{result.slug}</span>
           </Link>
           <Link
             href={`/s/${result.slug}/portal`}
-            className="rounded-xl bg-white border border-slate-300 text-slate-900 p-4 space-y-2 hover:border-amber-500 transition min-w-0"
+            className="border border-[#132238] text-[#132238] p-5 space-y-1.5 hover:bg-[#F6F4EF] transition-colors min-w-0"
           >
-            <GraduationCap className="h-5 w-5 text-emerald-700" />
-            <div className="font-bold text-sm">Parent &amp; Student Portal</div>
-            <div className="text-xs text-slate-600 break-all">/s/{result.slug}/portal</div>
+            <span className="block text-[10px] uppercase tracking-[0.18em] text-[#9E2A4B]">
+              Families
+            </span>
+            <span className="block font-serif text-xl">Parent Portal</span>
+            <span className="block text-xs text-[#4F5A69] break-all">/s/{result.slug}/portal</span>
           </Link>
           <Link
             href="/admin"
-            className="rounded-xl bg-amber-400 text-slate-950 p-4 space-y-2 hover:bg-amber-300 transition min-w-0"
+            className="border border-[#DDD7CC] bg-[#F6F4EF] text-[#132238] p-5 space-y-1.5 hover:border-[#132238] transition-colors min-w-0"
           >
-            <LayoutDashboard className="h-5 w-5" />
-            <div className="font-bold text-sm">Staff Admin Dashboard</div>
-            <div className="text-xs text-slate-900">Sign in to customize logo, fees &amp; classes</div>
+            <span className="block text-[10px] uppercase tracking-[0.18em] text-[#7A8390]">
+              Office
+            </span>
+            <span className="block font-serif text-xl">Staff Dashboard</span>
+            <span className="block text-xs text-[#4F5A69]">Manage crest, fees &amp; staff</span>
           </Link>
         </div>
-
-        <p className="text-xs text-slate-600">
-          Next steps inside <strong>Staff Admin → Control Panel</strong>: upload your school logo,
-          official stamp &amp; signature, update termly tuition fees, add staff accounts, and publish
-          your first daily notice.
-        </p>
-      </Card>
+      </div>
     );
   }
 
   return (
-    <Card className="p-5 sm:p-8 space-y-6 text-slate-900 overflow-hidden">
-      <div className="space-y-1.5">
-        <Badge variant="gold">
-          {hasExplicitTier
-            ? `Selected: ${activeTierSpec.name} Plan • 90 Days Free`
-            : '90 Days (3 Months) Free • Full Feature Access'}
-        </Badge>
-        <h2 className="font-serif text-2xl sm:text-3xl font-bold text-slate-950">
-          Launch Your School Website &amp; Digital Portal
-        </h2>
-        <p className="text-sm text-slate-600">
-          Explore every single tool free for <strong>90 days</strong> (no card required). Prices
-          are localized for <strong>{activeRegion.countryName}</strong> ({activeRegion.currencySymbol}{' '}
-          {activeRegion.currency}) and you can switch plan or location anytime.
-        </p>
-      </div>
-
-      {/* Personalized Plan & Region Selector */}
-      <div className="rounded-2xl border border-amber-300 bg-amber-50/70 p-4 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <div className="text-xs font-bold uppercase tracking-wider text-amber-900">
-            Your Personalized Plan
+    <div className="bg-white border border-[#DDD7CC] p-5 sm:p-10 space-y-10 text-[#1D2430] overflow-hidden">
+      {/* Plan Selection */}
+      <div className="space-y-5 border-b border-[#DDD7CC] pb-8">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="space-y-1">
+            <p className="text-[10px] uppercase tracking-[0.22em] text-[#9E2A4B]">
+              {hasExplicitTier ? 'Selected Plan' : 'Choose a Plan'}
+            </p>
+            <h2 className="font-serif font-normal text-2xl sm:text-3xl text-[#132238]">
+              {activeTierSpec.name} &mdash; {localizedPrice}/{cycle === 'annual' ? 'year' : 'month'} after trial
+            </h2>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <label className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900">
-              <Globe2 className="h-3.5 w-3.5 text-amber-700 shrink-0" />
-              <span className="sr-only">Country and Currency</span>
-              <select
-                aria-label="Country and currency"
-                value={
-                  isCustomIntlDetected
-                    ? activeRegion.countryCode
-                    : activeRegion.profileId === 'INTL'
-                      ? 'ZZ'
-                      : activeRegion.profileId
-                }
-                onChange={(e) => {
-                  setUserPickedRegion(true);
-                  setActiveRegion(
-                    getRegionProfileByCountry(e.target.value, { detectedVia: 'override' })
-                  );
-                }}
-                className="bg-white text-xs font-semibold text-slate-900 outline-none cursor-pointer"
-              >
-                {isCustomIntlDetected && (
-                  <option value={activeRegion.countryCode}>
-                    {activeRegion.countryName} ({activeRegion.currency})
-                  </option>
-                )}
-                {SELECTABLE_REGIONS.map((reg) => (
-                  <option key={reg.profileId} value={reg.countryCode}>
-                    {reg.label} ({reg.currency})
-                  </option>
-                ))}
-              </select>
-            </label>
-            <div className="inline-flex rounded-lg border border-amber-300 bg-white p-0.5 text-[11px] font-bold">
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <select
+              aria-label="Country and currency"
+              value={
+                isCustomIntlDetected
+                  ? activeRegion.countryCode
+                  : activeRegion.profileId === 'INTL'
+                    ? 'ZZ'
+                    : activeRegion.profileId
+              }
+              onChange={(e) => {
+                setUserPickedRegion(true);
+                setActiveRegion(
+                  getRegionProfileByCountry(e.target.value, { detectedVia: 'override' })
+                );
+              }}
+              className="border border-[#CFC8BC] bg-white px-3 py-2 text-[11px] uppercase tracking-[0.12em] text-[#1D2430] outline-none cursor-pointer"
+            >
+              {isCustomIntlDetected && (
+                <option value={activeRegion.countryCode}>
+                  {activeRegion.countryName} ({activeRegion.currency})
+                </option>
+              )}
+              {SELECTABLE_REGIONS.map((reg) => (
+                <option key={reg.profileId} value={reg.countryCode}>
+                  {reg.label} ({reg.currency})
+                </option>
+              ))}
+            </select>
+
+            <div className="inline-flex border border-[#CFC8BC] text-[11px] uppercase tracking-[0.14em]">
               <button
                 type="button"
                 onClick={() => setCycle('monthly')}
-                className={`rounded-md px-2.5 py-1 cursor-pointer transition ${
-                  cycle === 'monthly' ? 'bg-slate-950 text-amber-300' : 'text-slate-700'
+                className={`px-3 py-2 cursor-pointer transition-colors ${
+                  cycle === 'monthly' ? 'bg-[#132238] text-white' : 'bg-white text-[#4F5A69]'
                 }`}
               >
                 Monthly
@@ -355,17 +329,17 @@ export function PublicOnboardForm({
               <button
                 type="button"
                 onClick={() => setCycle('annual')}
-                className={`rounded-md px-2.5 py-1 cursor-pointer transition ${
-                  cycle === 'annual' ? 'bg-slate-950 text-amber-300' : 'text-slate-700'
+                className={`px-3 py-2 cursor-pointer transition-colors ${
+                  cycle === 'annual' ? 'bg-[#132238] text-white' : 'bg-white text-[#4F5A69]'
                 }`}
               >
-                Annual (Save 2 mo)
+                Annual
               </button>
             </div>
           </div>
         </div>
 
-        <div className="grid gap-2.5 sm:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-3">
           {PAID_TIER_IDS.map((tId) => {
             const spec = SUBSCRIPTION_TIERS[tId];
             const isSelected = selectedTier === tId;
@@ -374,66 +348,67 @@ export function PublicOnboardForm({
                 key={tId}
                 type="button"
                 onClick={() => setSelectedTier(tId)}
-                className={`text-left rounded-xl border p-3 transition cursor-pointer min-w-0 ${
+                className={`text-left border p-4 transition-colors cursor-pointer min-w-0 ${
                   isSelected
-                    ? 'border-amber-600 bg-white ring-2 ring-amber-400/60 shadow-sm'
-                    : 'border-amber-200 bg-white/70 hover:border-amber-400'
+                    ? 'border-[#132238] bg-[#132238] text-white'
+                    : 'border-[#DDD7CC] bg-[#F6F4EF]/60 text-[#1D2430] hover:border-[#132238]'
                 }`}
               >
-                <div className="flex items-center justify-between gap-1">
-                  <span className="font-bold text-sm text-slate-950">{spec.name}</span>
-                  {isSelected && (
-                    <span className="rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-bold text-slate-950">
-                      Selected
-                    </span>
-                  )}
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="font-serif text-xl">{spec.name}</span>
+                  <span
+                    className={`text-[10px] uppercase tracking-[0.16em] ${
+                      isSelected ? 'text-[#E6D6B8]' : 'text-[#7A8390]'
+                    }`}
+                  >
+                    {isSelected ? 'Selected' : ''}
+                  </span>
                 </div>
-                <div className="font-serif text-xl font-bold text-slate-950 mt-1">
+                <div className="font-serif text-2xl mt-1">
                   {formatRegionalTierPrice(activeRegion, tId, cycle)}
-                  <span className="font-sans text-[11px] font-normal text-slate-600">
+                  <span
+                    className={`font-sans text-[11px] ml-1 ${
+                      isSelected ? 'text-white/70' : 'text-[#7A8390]'
+                    }`}
+                  >
                     /{cycle === 'annual' ? 'yr' : 'mo'}
                   </span>
                 </div>
-                <div className="text-[11px] text-slate-600 mt-0.5">
-                  Up to {spec.maxStudents?.toLocaleString()} students •{' '}
-                  {(spec.aiCredits ?? 0).toLocaleString()} AI credits
+                <div
+                  className={`text-[11px] mt-1 ${
+                    isSelected ? 'text-white/75' : 'text-[#4F5A69]'
+                  }`}
+                >
+                  Up to {spec.maxStudents?.toLocaleString()} pupils &middot; {spec.maxCampuses}{' '}
+                  campus(es)
                 </div>
               </button>
             );
           })}
         </div>
 
-        <div className="rounded-xl bg-white border border-amber-200 px-3.5 py-2.5 text-xs text-slate-800 space-y-1">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span>
-              <strong>{formatRegionalAmount(0, activeRegion.currency)} due today</strong> — 90 days
-              free full-access trial, then <strong>{localizedPrice}/{cycle === 'annual' ? 'year' : 'month'}</strong>{' '}
-              (switch or cancel anytime).
-            </span>
-            {selectedTier === 'prestige' && (
-              <Badge variant="emerald">Full White-Label Included</Badge>
-            )}
-          </div>
-          <p className="text-[11px] text-slate-600">
-            Includes up to {activeTierSpec.maxStudents?.toLocaleString()} students,{' '}
-            {activeTierSpec.maxTeachers} staff, {activeTierSpec.maxCampuses} campus(es), and{' '}
-            {(activeTierSpec.aiCredits ?? 0).toLocaleString()} Agentic AI credits provisioned
-            immediately.
-          </p>
-        </div>
+        <p className="text-xs text-[#4F5A69]">
+          <strong className="text-[#132238]">
+            {formatRegionalAmount(0, activeRegion.currency)} due today.
+          </strong>{' '}
+          Complimentary for 90 days; includes up to {activeTierSpec.maxStudents?.toLocaleString()}{' '}
+          students, {activeTierSpec.maxTeachers} staff, {activeTierSpec.maxCampuses} campus(es),
+          and {(activeTierSpec.aiCredits ?? 0).toLocaleString()} monthly preparation units.
+          {selectedTier === 'prestige' ? ' White-label branding is included.' : ''}
+        </p>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-6">
+      <form onSubmit={handleSubmit} className="space-y-9">
         <input type="text" name="company_fax" className="hidden" tabIndex={-1} autoComplete="off" />
 
-        {/* Step 1: School Identity */}
-        <div className="space-y-3">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-amber-800">
-            1. School Profile
+        {/* Section 1 */}
+        <div className="space-y-5">
+          <h3 className="text-[11px] uppercase tracking-[0.2em] text-[#9E2A4B] font-semibold">
+            1. School Details
           </h3>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-5 sm:grid-cols-2">
             <div className="sm:col-span-2 min-w-0">
-              <label className="block text-xs font-semibold text-slate-800 mb-1">
+              <label className="block text-[11px] uppercase tracking-[0.14em] text-[#4F5A69] mb-1.5">
                 School Name *
               </label>
               <input
@@ -451,8 +426,8 @@ export function PublicOnboardForm({
             </div>
 
             <div className="min-w-0">
-              <label className="block text-xs font-semibold text-slate-800 mb-1">
-                Secondary / College Name (Optional)
+              <label className="block text-[11px] uppercase tracking-[0.14em] text-[#4F5A69] mb-1.5">
+                College / Secondary Name (Optional)
               </label>
               <input
                 name="secondary_name"
@@ -462,7 +437,7 @@ export function PublicOnboardForm({
             </div>
 
             <div className="min-w-0">
-              <label className="block text-xs font-semibold text-slate-800 mb-1">
+              <label className="block text-[11px] uppercase tracking-[0.14em] text-[#4F5A69] mb-1.5">
                 School Motto
               </label>
               <input
@@ -473,11 +448,11 @@ export function PublicOnboardForm({
             </div>
 
             <div className="sm:col-span-2 min-w-0">
-              <label className="block text-xs font-semibold text-slate-800 mb-1">
-                Your School Web Address *
+              <label className="block text-[11px] uppercase tracking-[0.14em] text-[#4F5A69] mb-1.5">
+                School Web Address *
               </label>
-              <div className="flex flex-col sm:flex-row sm:items-center rounded-lg border border-slate-300 overflow-hidden bg-white min-w-0 focus-within:border-amber-500 focus-within:ring-2 focus-within:ring-amber-400/30">
-                <span className="bg-slate-100 px-3 py-2 sm:py-2.5 text-xs text-slate-600 border-b sm:border-b-0 sm:border-r border-slate-300 truncate">
+              <div className="flex flex-col sm:flex-row sm:items-center border border-[#CFC8BC] bg-white min-w-0 focus-within:border-[#132238]">
+                <span className="bg-[#F6F4EF] px-3.5 py-2 sm:py-2.5 text-xs text-[#4F5A69] border-b sm:border-b-0 sm:border-r border-[#CFC8BC] truncate">
                   https://{platformDomain}/s/
                 </span>
                 <input
@@ -488,14 +463,14 @@ export function PublicOnboardForm({
                     setSlug(slugify(e.target.value));
                   }}
                   placeholder="royal-crest"
-                  className="w-full min-w-0 flex-1 bg-white px-3 py-2.5 text-sm font-mono text-slate-900 placeholder:text-slate-400 outline-none"
+                  className="w-full min-w-0 flex-1 bg-white px-3.5 py-2.5 text-sm font-mono text-[#1D2430] placeholder:text-[#8A93A0] outline-none"
                   required
                 />
               </div>
             </div>
 
             <div className="sm:col-span-2 min-w-0">
-              <label className="block text-xs font-semibold text-slate-800 mb-1">
+              <label className="block text-[11px] uppercase tracking-[0.14em] text-[#4F5A69] mb-1.5">
                 Campus Address *
               </label>
               <input
@@ -507,7 +482,7 @@ export function PublicOnboardForm({
             </div>
 
             <div className="min-w-0">
-              <label className="block text-xs font-semibold text-slate-800 mb-1">
+              <label className="block text-[11px] uppercase tracking-[0.14em] text-[#4F5A69] mb-1.5">
                 Official School Email *
               </label>
               <input
@@ -520,8 +495,8 @@ export function PublicOnboardForm({
             </div>
 
             <div className="min-w-0">
-              <label className="block text-xs font-semibold text-slate-800 mb-1">
-                School Phone Number *
+              <label className="block text-[11px] uppercase tracking-[0.14em] text-[#4F5A69] mb-1.5">
+                Telephone Number *
               </label>
               <input
                 name="phone_primary"
@@ -532,22 +507,22 @@ export function PublicOnboardForm({
             </div>
 
             <div className="sm:col-span-2 min-w-0">
-              <label className="block text-xs font-semibold text-slate-800 mb-1">
-                WhatsApp Number for Parents (Optional)
+              <label className="block text-[11px] uppercase tracking-[0.14em] text-[#4F5A69] mb-1.5">
+                WhatsApp Number (Optional)
               </label>
               <input
                 name="whatsapp_number"
-                placeholder="Defaults to school phone if left blank"
+                placeholder="Defaults to telephone number if left blank"
                 className={INPUT_CLASS}
               />
             </div>
           </div>
         </div>
 
-        {/* Step 2: Campus Preset */}
-        <div className="space-y-3">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-amber-800">
-            2. Choose Your School Structure
+        {/* Section 2 */}
+        <div className="space-y-4">
+          <h3 className="text-[11px] uppercase tracking-[0.2em] text-[#9E2A4B] font-semibold">
+            2. Academic Structure
           </h3>
           <div className="grid gap-3 sm:grid-cols-3">
             {presetsList.map((item) => (
@@ -555,28 +530,28 @@ export function PublicOnboardForm({
                 key={item.id}
                 type="button"
                 onClick={() => setPreset(item.id)}
-                className={`text-left rounded-xl border p-4 transition cursor-pointer min-w-0 ${
+                className={`text-left border p-4 transition-colors cursor-pointer min-w-0 ${
                   preset === item.id
-                    ? 'border-amber-500 bg-amber-50 ring-2 ring-amber-400/40'
-                    : 'border-slate-200 bg-white hover:border-amber-300'
+                    ? 'border-[#132238] bg-[#F6F4EF]'
+                    : 'border-[#DDD7CC] bg-white hover:border-[#132238]/60'
                 }`}
               >
-                <div className="font-bold text-sm text-slate-950">{item.title}</div>
-                <p className="text-xs text-slate-600 mt-1">{item.desc}</p>
+                <div className="font-serif text-lg text-[#132238] leading-snug">{item.title}</div>
+                <p className="text-xs text-[#4F5A69] mt-1.5 leading-relaxed">{item.desc}</p>
               </button>
             ))}
           </div>
         </div>
 
-        {/* Step 3: Owner Account */}
-        <div className="space-y-3">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-amber-800">
-            3. School Owner / Admin Login
+        {/* Section 3 */}
+        <div className="space-y-5">
+          <h3 className="text-[11px] uppercase tracking-[0.2em] text-[#9E2A4B] font-semibold">
+            3. Administrator Account
           </h3>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-5 sm:grid-cols-2">
             <div className="min-w-0">
-              <label className="block text-xs font-semibold text-slate-800 mb-1">
-                Owner / Principal Name *
+              <label className="block text-[11px] uppercase tracking-[0.14em] text-[#4F5A69] mb-1.5">
+                Head / Proprietor Name *
               </label>
               <input
                 name="owner_name"
@@ -586,8 +561,8 @@ export function PublicOnboardForm({
               />
             </div>
             <div className="min-w-0">
-              <label className="block text-xs font-semibold text-slate-800 mb-1">
-                Owner Email Address *
+              <label className="block text-[11px] uppercase tracking-[0.14em] text-[#4F5A69] mb-1.5">
+                Administrator Email *
               </label>
               <input
                 type="email"
@@ -598,8 +573,8 @@ export function PublicOnboardForm({
               />
             </div>
             <div className="min-w-0">
-              <label className="block text-xs font-semibold text-slate-800 mb-1">
-                Admin Password (min 8 chars) *
+              <label className="block text-[11px] uppercase tracking-[0.14em] text-[#4F5A69] mb-1.5">
+                Password (min. 8 characters) *
               </label>
               <input
                 type="password"
@@ -610,7 +585,7 @@ export function PublicOnboardForm({
               />
             </div>
             <div className="min-w-0">
-              <label className="block text-xs font-semibold text-slate-800 mb-1">
+              <label className="block text-[11px] uppercase tracking-[0.14em] text-[#4F5A69] mb-1.5">
                 Confirm Password *
               </label>
               <input
@@ -624,29 +599,29 @@ export function PublicOnboardForm({
           </div>
         </div>
 
-        <div className="rounded-lg bg-slate-50 border border-slate-200 px-3 py-2 text-[11px] text-slate-600 flex items-start gap-2">
-          <ShieldCheck className="h-4 w-4 text-emerald-700 shrink-0 mt-0.5" />
-          <span>
-            <strong>{activeRegion.complianceLabel}:</strong> Your school receives an isolated
-            database tenant. Timezone defaults to <code>{activeRegion.timezone}</code>.
-          </span>
-        </div>
+        <p className="text-xs text-[#4F5A69] border-t border-[#DDD7CC] pt-5 leading-relaxed">
+          {activeRegion.complianceLabel}. Your school records remain strictly isolated. Default
+          timezone: <span className="font-mono">{activeRegion.timezone}</span>.
+        </p>
 
         <TurnstileWidget onToken={setTurnstileToken} resetKey={turnstileKey} />
 
         {errorMsg && (
-          <div className="rounded-lg bg-red-50 border border-red-200 p-3 text-sm text-red-700">
+          <div className="border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800">
             {errorMsg}
           </div>
         )}
 
-        <Button type="submit" disabled={submitting} className="w-full py-3.5 text-sm font-bold">
+        <button
+          type="submit"
+          disabled={submitting}
+          className="w-full bg-[#132238] px-7 py-4 text-[11px] uppercase tracking-[0.18em] font-semibold text-white hover:bg-[#1E3354] disabled:opacity-60 transition-colors cursor-pointer"
+        >
           {submitting
-            ? 'Provisioning Your School Workspace...'
-            : `Create & Launch on ${activeTierSpec.name} (90 Days Free)`}
-          {!submitting && <ArrowRight className="h-4 w-4 ml-1" />}
-        </Button>
+            ? 'Establishing School Workspace...'
+            : `Register on ${activeTierSpec.name} Plan`}
+        </button>
       </form>
-    </Card>
+    </div>
   );
 }

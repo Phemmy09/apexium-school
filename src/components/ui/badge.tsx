@@ -5,17 +5,19 @@ export function Badge({
   className,
   variant = 'gold',
   ...props
-}: React.HTMLAttributes<HTMLSpanElement> & { variant?: 'gold' | 'emerald' | 'urgent' | 'neutral' }) {
+}: React.HTMLAttributes<HTMLSpanElement> & {
+  variant?: 'gold' | 'emerald' | 'urgent' | 'neutral';
+}) {
   const styles: Record<string, string> = {
-    gold: 'bg-amber-500/15 text-amber-800 border border-amber-500/35',
-    emerald: 'bg-emerald-50 text-emerald-800 border border-emerald-200',
-    urgent: 'bg-red-50 text-red-700 border border-red-200',
-    neutral: 'bg-slate-100 text-slate-700 border border-slate-200',
+    gold: 'bg-[#F6F4EF] text-[#132238] border border-[#C4A56A]',
+    emerald: 'bg-[#EEF4F1] text-[#1D4738] border border-[#BDD2C8]',
+    urgent: 'bg-[#FBF1F3] text-[#9E2A4B] border border-[#E5C1CC]',
+    neutral: 'bg-[#F6F4EF] text-[#4F5A69] border border-[#DDD7CC]',
   };
   return (
     <span
       className={cn(
-        'inline-flex items-center rounded-full px-3 py-0.5 text-xs font-bold uppercase tracking-wide',
+        'inline-flex items-center rounded-[2px] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em]',
         styles[variant],
         className
       )}

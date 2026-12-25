@@ -5,11 +5,11 @@
   "status": "active",
   "owner_email": "busolaaladelusi@gmail.com",
   "colors": {
-    "primary": "#C89B3C",
-    "primaryLight": "#E7C873",
-    "surfaceDark": "#0D1017",
-    "surfaceLight": "#FAF7F0",
-    "accent": "#194D3D"
+    "primary": "#9E2A4B",
+    "primaryLight": "#C4A56A",
+    "surfaceDark": "#132238",
+    "surfaceLight": "#F6F4EF",
+    "accent": "#132238"
   },
   "tagline": "Unified Montessori, Primary & Secondary College Campus — Papalanto, Ewekoro",
   "motto": "Education: The Golden Legacy",
@@ -29,7 +29,7 @@
   },
   "school_code": "GTMS-PAPALANTO",
   "paystack_subaccount_code": "",
-  "bank_payment_instructions": "Pay school fees conveniently online via Paystack/Monnify, or pay at the school bursary for instant official receipts and invoice tracking.",
+  "bank_payment_instructions": "Pay school fees online via Paystack with instant official receipts, or pay at the school bursary for invoice tracking.",
   "logo_asset_file": "schools/assets/golden-triumphant/logo-crest.jpg",
   "leadership": [
     {

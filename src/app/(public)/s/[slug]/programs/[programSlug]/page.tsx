@@ -2,8 +2,6 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getCurrentSchool } from '@/lib/tenant/resolve';
 import { getDbForSchool } from '@/lib/tenant/db';
-import { Card } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
 
 export const revalidate = 60;
 
@@ -32,53 +30,64 @@ export default async function ProgramDetailPage({
   const levels = (program.class_levels as string[]) ?? [];
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-14 space-y-8">
-      <div className="space-y-3">
-        <Badge variant="gold">{program.age_or_grade_range || 'Academic Division'}</Badge>
-        <h1 className="font-serif text-4xl font-bold">{program.title}</h1>
-        <p className="text-slate-600 max-w-3xl text-lg">{program.summary}</p>
-      </div>
+    <div className="bg-white text-[#1D2430]">
+      <section className="bg-[#132238] text-white py-16 sm:py-20">
+        <div className="mx-auto max-w-6xl px-4 space-y-3">
+          {program.age_or_grade_range && (
+            <p className="text-[11px] uppercase tracking-[0.22em] text-[#E6D6B8]">
+              {program.age_or_grade_range}
+            </p>
+          )}
+          <h1 className="font-serif font-normal text-4xl sm:text-5xl text-white">
+            {program.title}
+          </h1>
+          <p className="text-base text-white/80 max-w-2xl leading-relaxed">{program.summary}</p>
+        </div>
+      </section>
 
-      <div className="grid gap-6 md:grid-cols-2">
-        <Card>
-          <h2 className="font-serif text-2xl font-bold mb-4">Curriculum &amp; Learning Highlights</h2>
-          <ul className="space-y-2.5 text-sm text-slate-700">
+      <div className="mx-auto max-w-6xl px-4 py-16 sm:py-20 grid gap-14 md:grid-cols-12">
+        <div className="md:col-span-7 space-y-6">
+          <div className="h-px w-10 bg-[#9E2A4B]" />
+          <h2 className="font-serif font-normal text-3xl text-[#132238]">
+            Curriculum &amp; Academic Focus
+          </h2>
+          <ul className="divide-y divide-[#DDD7CC] border-y border-[#DDD7CC]">
             {highlights.map((item) => (
-              <li key={item} className="flex items-start gap-2">
-                <span className="font-bold text-amber-700">✓</span>
+              <li key={item} className="py-4 text-sm text-[#4F5A69] flex items-baseline gap-4">
+                <span className="text-[#9E2A4B] font-serif">&mdash;</span>
                 <span>{item}</span>
               </li>
             ))}
           </ul>
-        </Card>
+        </div>
 
-        <Card className="flex flex-col justify-between space-y-5">
-          <div>
-            <h2 className="font-serif text-2xl font-bold mb-3">Classes Offered</h2>
-            <div className="flex flex-wrap gap-2">
-              {levels.map((lvl) => (
-                <Badge key={lvl} variant="emerald">{lvl}</Badge>
-              ))}
-            </div>
-            {ctx.settings.same_campus_note && (
-              <p className="text-sm text-slate-600 mt-4">{ctx.settings.same_campus_note}</p>
-            )}
+        <div className="md:col-span-5 space-y-8 bg-[#F6F4EF] p-8 border border-[#DDD7CC] self-start">
+          <div className="space-y-3">
+            <h2 className="font-serif font-normal text-2xl text-[#132238]">Year Groups</h2>
+            <p className="text-sm text-[#4F5A69] leading-relaxed">
+              {levels.join('  ·  ')}
+            </p>
           </div>
-          <div className="flex flex-wrap gap-3">
+          {ctx.settings.same_campus_note && (
+            <p className="text-xs text-[#4F5A69] leading-relaxed border-t border-[#DDD7CC] pt-5">
+              {ctx.settings.same_campus_note}
+            </p>
+          )}
+          <div className="flex flex-col gap-3 pt-2">
             <Link
               href={`${basePath}/admissions`}
-              className="rounded-lg bg-amber-500 px-5 py-2.5 text-sm font-bold text-slate-950"
+              className="bg-[#132238] px-6 py-3.5 text-center text-[11px] uppercase tracking-[0.18em] font-semibold text-white hover:bg-[#1E3354] transition-colors"
             >
-              Apply for {program.title}
+              Apply for Admission
             </Link>
             <Link
               href={`${basePath}/portal#fees`}
-              className="rounded-lg border border-slate-300 px-5 py-2.5 text-sm font-semibold"
+              className="border border-[#132238] px-6 py-3.5 text-center text-[11px] uppercase tracking-[0.18em] font-semibold text-[#132238] hover:bg-[#132238] hover:text-white transition-colors"
             >
               View Fee Schedule
             </Link>
           </div>
-        </Card>
+        </div>
       </div>
     </div>
   );

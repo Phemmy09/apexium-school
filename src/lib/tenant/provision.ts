@@ -320,7 +320,14 @@ export async function provisionNewSchool(
 
   await admin.from('school_settings').insert({
     school_id: schoolId,
-    tagline: `${school.name} — Official Website & Digital School Portal`,
+    colors: {
+      primary: '#9E2A4B',
+      primaryLight: '#C4A56A',
+      surfaceDark: '#132238',
+      surfaceLight: '#F6F4EF',
+      accent: '#132238',
+    },
+    tagline: `${school.name} — Official Website & Parent Portal`,
     motto: sanitizePlainText(input.motto || 'Excellence & Character', 160),
     vision: `To nurture confident, knowledgeable, and morally grounded learners at ${school.name}.`,
     mission:

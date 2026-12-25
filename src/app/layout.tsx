@@ -1,27 +1,29 @@
 import type { Metadata } from 'next';
-import { Cormorant_Garamond, Plus_Jakarta_Sans } from 'next/font/google';
+import { EB_Garamond, Source_Sans_3 } from 'next/font/google';
 import './globals.css';
 
-const plusJakarta = Plus_Jakarta_Sans({
+const sourceSans = Source_Sans_3({
   subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
-  variable: '--font-plus-jakarta',
+  weight: ['300', '400', '500', '600'],
+  variable: '--font-source-sans',
 });
 
-const cormorant = Cormorant_Garamond({
+const ebGaramond = EB_Garamond({
   subsets: ['latin'],
-  weight: ['600', '700'],
-  variable: '--font-cormorant',
+  weight: ['400', '500', '600'],
+  style: ['normal', 'italic'],
+  variable: '--font-eb-garamond',
 });
 
 export const metadata: Metadata = {
-  title: 'School Website & Portal Platform',
-  description: 'Multi-tenant Nigerian school website, admissions, Paystack/Monnify fee payment, and built-in student portal.',
+  title: 'Apexium Schools — Websites & Digital Portals for Distinguished Schools',
+  description:
+    'Bespoke school websites, online admissions, fee management, and parent portals for independent and private schools.',
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={`${plusJakarta.variable} ${cormorant.variable}`}>
+    <html lang="en" className={`${sourceSans.variable} ${ebGaramond.variable}`}>
       <body className="min-h-screen antialiased">{children}</body>
     </html>
   );

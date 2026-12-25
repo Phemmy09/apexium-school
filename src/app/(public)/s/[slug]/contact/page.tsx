@@ -1,7 +1,5 @@
 import { notFound } from 'next/navigation';
 import { getCurrentSchool } from '@/lib/tenant/resolve';
-import { Card } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
 import { ContactClient } from '@/components/school/ContactClient';
 
 export const revalidate = 60;
@@ -22,61 +20,77 @@ export default async function ContactPage({
   );
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-14 space-y-8">
-      <div className="space-y-2">
-        <Badge variant="gold">Contact &amp; Campus</Badge>
-        <h1 className="font-serif text-4xl font-bold">Contact {school.name}</h1>
-      </div>
+    <div className="bg-[#F6F4EF] text-[#1D2430]">
+      <section className="bg-[#132238] text-white py-16 sm:py-20">
+        <div className="mx-auto max-w-6xl px-4 space-y-3">
+          <h1 className="font-serif font-normal text-4xl sm:text-5xl text-white">Contact</h1>
+          <p className="text-base text-white/80">Enquiries and correspondence for {school.name}.</p>
+        </div>
+      </section>
 
-      <div className="grid gap-8 lg:grid-cols-12 items-start">
+      <div className="mx-auto max-w-6xl px-4 py-14 sm:py-16 grid gap-10 lg:grid-cols-12 items-start">
         <div className="lg:col-span-7">
           <ContactClient schoolSlug={school.slug} />
         </div>
-        <div className="lg:col-span-5 space-y-5">
-          <Card className="space-y-3 text-sm">
-            <h2 className="font-serif text-2xl font-bold">School Office Details</h2>
+        <div className="lg:col-span-5 bg-white border border-[#DDD7CC] p-8 space-y-5">
+          <h2 className="font-serif font-normal text-2xl text-[#132238]">School Office</h2>
+          <dl className="space-y-4 text-sm text-[#4F5A69] border-t border-[#DDD7CC] pt-5">
             {settings.campus_address && (
-              <p>
-                <strong>Address:</strong> {settings.campus_address}
-              </p>
-            )}
-            {settings.phone_primary && (
-              <p>
-                <strong>Phone:</strong> {settings.phone_primary}
-              </p>
-            )}
-            {settings.contact_email && (
-              <p>
-                <strong>School Email:</strong>{' '}
-                <a href={`mailto:${settings.contact_email}`} className="font-semibold underline">
-                  {settings.contact_email}
-                </a>
-              </p>
-            )}
-            {settings.leadership_email && (
-              <p>
-                <strong>Proprietress Email:</strong>{' '}
-                <a href={`mailto:${settings.leadership_email}`} className="font-semibold underline">
-                  {settings.leadership_email}
-                </a>
-              </p>
-            )}
-            {socials.length > 0 && (
-              <div className="pt-2 flex flex-wrap gap-2">
-                {socials.map(([name, url]) => (
-                  <a
-                    key={name}
-                    href={url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold capitalize"
-                  >
-                    {name} ↗
-                  </a>
-                ))}
+              <div>
+                <dt className="text-[10px] uppercase tracking-[0.18em] text-[#7A8390] mb-1">
+                  Address
+                </dt>
+                <dd>{settings.campus_address}</dd>
               </div>
             )}
-          </Card>
+            {settings.phone_primary && (
+              <div>
+                <dt className="text-[10px] uppercase tracking-[0.18em] text-[#7A8390] mb-1">
+                  Telephone
+                </dt>
+                <dd>{settings.phone_primary}</dd>
+              </div>
+            )}
+            {settings.contact_email && (
+              <div>
+                <dt className="text-[10px] uppercase tracking-[0.18em] text-[#7A8390] mb-1">
+                  General Enquiries
+                </dt>
+                <dd>
+                  <a href={`mailto:${settings.contact_email}`} className="underline underline-offset-4 hover:text-[#132238]">
+                    {settings.contact_email}
+                  </a>
+                </dd>
+              </div>
+            )}
+            {settings.leadership_email && settings.leadership_email !== settings.contact_email && (
+              <div>
+                <dt className="text-[10px] uppercase tracking-[0.18em] text-[#7A8390] mb-1">
+                  Proprietress
+                </dt>
+                <dd>
+                  <a href={`mailto:${settings.leadership_email}`} className="underline underline-offset-4 hover:text-[#132238]">
+                    {settings.leadership_email}
+                  </a>
+                </dd>
+              </div>
+            )}
+          </dl>
+          {socials.length > 0 && (
+            <div className="pt-4 border-t border-[#DDD7CC] flex flex-wrap gap-4 text-[11px] uppercase tracking-[0.14em]">
+              {socials.map(([name, url]) => (
+                <a
+                  key={name}
+                  href={url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[#132238] border-b border-[#132238]/50 pb-0.5 capitalize"
+                >
+                  {name}
+                </a>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </div>
