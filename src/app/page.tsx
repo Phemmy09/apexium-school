@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { headers } from 'next/headers';
 import { PricingCalculator } from '@/components/platform/PricingCalculator';
+import { ApexiumCinematicIntro } from '@/components/platform/ApexiumCinematicIntro';
 import { detectVisitorRegionFromHeaders } from '@/lib/geo/detect-server';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { isLocalPreviewMode } from '@/lib/tenant/local-preview';
@@ -70,6 +71,7 @@ export default async function PlatformRootPage({
 
   return (
     <div className="min-h-screen bg-white text-[#1D2430]">
+      <ApexiumCinematicIntro />
       {/* 1. FULL-VIEWPORT HERO WITH OVERLAID TRANSPARENT HEADER */}
       <section className="relative min-h-[86vh] flex flex-col justify-between bg-[#132238] text-white overflow-hidden">
         <img
@@ -110,6 +112,9 @@ export default async function PlatformRootPage({
               <a href="#schools" className="hidden md:inline hover:text-white transition-colors">
                 Case Studies
               </a>
+              <Link href="/films" className="hover:text-white transition-colors">
+                Films
+              </Link>
               <Link href="/admin" className="hover:text-white transition-colors">
                 Staff Login
               </Link>
@@ -528,6 +533,11 @@ export default async function PlatformRootPage({
                 <a href="#schools" className="hover:text-white transition-colors">
                   Case Studies
                 </a>
+              </li>
+              <li>
+                <Link href="/films" className="hover:text-white transition-colors">
+                  Films
+                </Link>
               </li>
               <li>
                 <Link href="/admin" className="hover:text-white transition-colors">

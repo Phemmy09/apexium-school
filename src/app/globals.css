@@ -23,3 +23,189 @@ body {
   color: #8a93a0;
   opacity: 1;
 }
+
+/* Apexium 5-second cinematic title sequence */
+@keyframes apexium-shield-draw {
+  0% {
+    stroke-dashoffset: 1080;
+    opacity: 0.25;
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+@keyframes apexium-inner-draw {
+  0% {
+    stroke-dashoffset: 960;
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.6;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0.45;
+  }
+}
+
+@keyframes apexium-monogram-rise {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.94);
+    filter: blur(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+@keyframes apexium-sheen-sweep {
+  0% {
+    transform: translateX(-140%) skewX(-20deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.55;
+  }
+  80% {
+    opacity: 0.35;
+  }
+  100% {
+    transform: translateX(180%) skewX(-20deg);
+    opacity: 0;
+  }
+}
+
+@keyframes apexium-rule-expand {
+  0% {
+    transform: scaleX(0);
+    opacity: 0;
+  }
+  100% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+@keyframes apexium-letter-reveal {
+  0% {
+    transform: translateY(112%);
+    opacity: 0;
+  }
+  100% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes apexium-subtitle-fade {
+  0% {
+    opacity: 0;
+    letter-spacing: 0.48em;
+    transform: translateY(6px);
+  }
+  100% {
+    opacity: 1;
+    letter-spacing: 0.34em;
+    transform: translateY(0);
+  }
+}
+
+@keyframes apexium-progress {
+  0% {
+    transform: scaleX(0);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes apexium-glow-pulse {
+  0%,
+  100% {
+    opacity: 0.16;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 0.32;
+    transform: scale(1.04);
+  }
+}
+
+.apexium-shield-outer {
+  stroke-dasharray: 1080;
+  stroke-dashoffset: 1080;
+  animation: apexium-shield-draw 1.45s cubic-bezier(0.22, 1, 0.36, 1) 0.15s forwards;
+}
+
+.apexium-shield-inner {
+  stroke-dasharray: 960;
+  stroke-dashoffset: 960;
+  animation: apexium-inner-draw 1.35s cubic-bezier(0.22, 1, 0.36, 1) 0.45s forwards;
+}
+
+.apexium-monogram {
+  opacity: 0;
+  animation: apexium-monogram-rise 1.05s cubic-bezier(0.22, 1, 0.36, 1) 0.95s forwards;
+}
+
+.apexium-sheen {
+  opacity: 0;
+  animation: apexium-sheen-sweep 1.2s ease-in-out 1.65s forwards;
+}
+
+.apexium-rule {
+  transform: scaleX(0);
+  opacity: 0;
+  transform-origin: center;
+  animation: apexium-rule-expand 0.9s cubic-bezier(0.22, 1, 0.36, 1) 1.85s forwards;
+}
+
+.apexium-letter {
+  display: inline-block;
+  transform: translateY(112%);
+  opacity: 0;
+  animation: apexium-letter-reveal 0.78s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.apexium-subtitle {
+  opacity: 0;
+  animation: apexium-subtitle-fade 1s cubic-bezier(0.22, 1, 0.36, 1) 2.75s forwards;
+}
+
+.apexium-progress-bar {
+  transform: scaleX(0);
+  transform-origin: left center;
+  animation: apexium-progress 4.35s linear forwards;
+}
+
+.apexium-aura {
+  animation: apexium-glow-pulse 3.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .apexium-shield-outer,
+  .apexium-shield-inner,
+  .apexium-monogram,
+  .apexium-rule,
+  .apexium-letter,
+  .apexium-subtitle,
+  .apexium-progress-bar {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    stroke-dashoffset: 0 !important;
+    filter: none !important;
+  }
+  .apexium-sheen,
+  .apexium-aura {
+    display: none !important;
+  }
+}

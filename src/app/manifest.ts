@@ -2,14 +2,14 @@ import type { MetadataRoute } from 'next';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'Apexium School OS',
+    name: 'Apexium',
     short_name: 'Apexium',
     description:
-      'Multi-school website, admissions, parent & student portal, smart attendance, CBT exams, and bursary suite.',
+      'Bespoke school websites, online admissions, academic reporting, and bursary management for distinguished schools.',
     start_url: '/',
     display: 'standalone',
-    background_color: '#0D1017',
-    theme_color: '#0D1017',
+    background_color: '#132238',
+    theme_color: '#132238',
     orientation: 'portrait-primary',
     icons: [
       {
