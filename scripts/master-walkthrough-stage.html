@@ -1,0 +1,1423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Apexium — Complete Step-by-Step 3D Walkthrough</title>
+<style>
+  :root {
+    --navy: #0f1d33;
+    --navy-2: #162947;
+    --gold: #f59e0b;
+    --gold-lt: #fde68a;
+    --emerald: #10b981;
+    --emerald-dk: #047857;
+    --blue: #2563eb;
+    --claret: #e11d48;
+    --ink: #0f172a;
+    --muted: #64748b;
+    --line: #e2e8f0;
+    --bg: #f8fafc;
+    --font-sans: "Segoe UI", -apple-system, BlinkMacSystemFont, "Inter", Arial, sans-serif;
+    --font-serif: "Garamond", "Georgia", serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    background: #f8fafc;
+    font-family: var(--font-sans);
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  #stage {
+    position: relative;
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    perspective: 1700px;
+    background:
+      radial-gradient(ellipse 1100px 700px at 18% 12%, rgba(254, 243, 199, 0.92), rgba(254, 243, 199, 0) 65%),
+      radial-gradient(ellipse 1000px 680px at 86% 88%, rgba(219, 234, 254, 0.85), rgba(219, 234, 254, 0) 65%),
+      radial-gradient(ellipse 900px 560px at 80% 15%, rgba(209, 250, 229, 0.65), rgba(209, 250, 229, 0) 65%),
+      linear-gradient(135deg, #ffffff 0%, #f8fafc 45%, #fffbeb 100%);
+  }
+
+  /* Subtle bright architectural dot grid */
+  .bg-grid {
+    position: absolute;
+    inset: -60px;
+    background-image: radial-gradient(rgba(15, 29, 51, 0.08) 1.5px, transparent 1.5px);
+    background-size: 38px 38px;
+    pointer-events: none;
+  }
+
+  /* Luminous volumetric ambient orbs */
+  .orb {
+    position: absolute;
+    border-radius: 999px;
+    filter: blur(85px);
+    pointer-events: none;
+    opacity: 0.65;
+  }
+
+  /* Diagonal VFX light-beam wipe overlay */
+  #wipe {
+    position: absolute;
+    inset: -100px;
+    pointer-events: none;
+    z-index: 80;
+    opacity: 0;
+  }
+  #wipe .beam {
+    position: absolute;
+    top: -20%;
+    height: 140%;
+    width: 360px;
+    transform: skewX(-22deg);
+    background: linear-gradient(90deg, transparent 0%, rgba(245, 158, 11, 0.5) 35%, rgba(255, 255, 255, 0.92) 50%, rgba(37, 99, 235, 0.45) 70%, transparent 100%);
+  }
+
+  /* Persistent Top Step HUD */
+  #hud {
+    position: absolute;
+    top: 32px;
+    left: 48px;
+    right: 48px;
+    z-index: 60;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    opacity: 0;
+  }
+  .hud-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 14px;
+    background: rgba(255, 255, 255, 0.92);
+    border: 1.5px solid rgba(15, 29, 51, 0.12);
+    box-shadow: 0 12px 34px rgba(15, 23, 42, 0.08);
+    padding: 12px 22px;
+    border-radius: 999px;
+    backdrop-filter: blur(14px);
+  }
+  .hud-dot {
+    width: 11px;
+    height: 11px;
+    border-radius: 999px;
+    background: var(--emerald);
+    box-shadow: 0 0 0 5px rgba(16, 185, 129, 0.18);
+  }
+  .hud-step {
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--navy);
+  }
+  .hud-sep { color: #cbd5e1; }
+  .hud-sub {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .hud-role {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 22px;
+    border-radius: 999px;
+    background: var(--navy);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    box-shadow: 0 14px 34px rgba(15, 29, 51, 0.22);
+  }
+  .hud-role span.gold { color: var(--gold-lt); }
+
+  /* Chapter Containers */
+  .chapter {
+    position: absolute;
+    inset: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    transform-style: preserve-3d;
+  }
+  .chapter.active { display: flex; }
+
+  /* Physical 3D Browser / Window Surface */
+  .win {
+    background: #ffffff;
+    border-radius: 22px;
+    border: 1.5px solid rgba(15, 29, 51, 0.10);
+    box-shadow:
+      0 42px 110px rgba(15, 23, 42, 0.18),
+      0 14px 36px rgba(15, 23, 42, 0.08),
+      inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    overflow: hidden;
+  }
+  .win-bar {
+    height: 52px;
+    background: #f1f5f9;
+    border-bottom: 1px solid #e2e8f0;
+    display: flex;
+    align-items: center;
+    padding: 0 22px;
+    gap: 10px;
+  }
+  .win-dot { width: 12px; height: 12px; border-radius: 999px; }
+  .win-url {
+    margin-left: 16px;
+    flex: 1;
+    max-width: 560px;
+    height: 30px;
+    border-radius: 8px;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    display: flex;
+    align-items: center;
+    padding: 0 14px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #334155;
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  }
+  .win-url .lock { color: var(--emerald); margin-right: 8px; font-weight: 900; }
+
+  /* Shared UI Chips & Buttons */
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .tag-gold { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
+  .tag-emerald { background: #d1fae5; color: #065f46; border: 1px solid #6ee7b7; }
+  .tag-blue { background: #dbeafe; color: #1e40af; border: 1px solid #93c5fd; }
+  .tag-rose { background: #ffe4e6; color: #9f1239; border: 1px solid #fda4af; }
+  .tag-navy { background: var(--navy); color: #fde68a; }
+
+  .btn-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+    color: #0f172a;
+    font-weight: 800;
+    font-size: 16px;
+    padding: 15px 28px;
+    border-radius: 12px;
+    box-shadow: 0 12px 26px rgba(245, 158, 11, 0.36);
+  }
+  .btn-navy {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--navy);
+    color: #ffffff;
+    font-weight: 700;
+    font-size: 15px;
+    padding: 13px 24px;
+    border-radius: 12px;
+    box-shadow: 0 10px 24px rgba(15, 29, 51, 0.22);
+  }
+
+  /* Precision Vector Cursor */
+  #cursor {
+    position: absolute;
+    left: 0;
+    top: 0;
+    z-index: 90;
+    pointer-events: none;
+    opacity: 0;
+    transform-origin: 4px 4px;
+    filter: drop-shadow(0 8px 14px rgba(15, 23, 42, 0.32));
+  }
+  #ripple-wrap {
+    position: absolute;
+    inset: 0;
+    z-index: 85;
+    pointer-events: none;
+  }
+  .ripple {
+    position: absolute;
+    width: 90px;
+    height: 90px;
+    margin-left: -45px;
+    margin-top: -45px;
+    border-radius: 999px;
+    border: 4px solid var(--gold);
+    opacity: 0;
+  }
+
+  /* Confetti Burst Container */
+  #confetti {
+    position: absolute;
+    inset: 0;
+    z-index: 75;
+    pointer-events: none;
+  }
+  .conf-piece {
+    position: absolute;
+    width: 12px;
+    height: 7px;
+    border-radius: 2px;
+    opacity: 0;
+  }
+
+  /* Bottom Timeline Progress Bar */
+  #progress-rail {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 7px;
+    background: rgba(15, 29, 51, 0.08);
+    z-index: 95;
+  }
+  #progress-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #f59e0b 0%, #10b981 50%, #2563eb 100%);
+  }
+
+  /* Chapter-Specific Utility Styles */
+  .field-label {
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #475569;
+    margin-bottom: 6px;
+  }
+  .field-box {
+    height: 46px;
+    border-radius: 10px;
+    border: 1.5px solid #cbd5e1;
+    background: #ffffff;
+    display: flex;
+    align-items: center;
+    padding: 0 15px;
+    font-size: 16px;
+    font-weight: 600;
+    color: #0f172a;
+  }
+  .field-box.focused {
+    border-color: #f59e0b;
+    box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.22);
+  }
+  .caret {
+    display: inline-block;
+    width: 2px;
+    height: 20px;
+    background: #d97706;
+    margin-left: 2px;
+  }
+  .section-title {
+    font-family: var(--font-serif);
+    font-size: 56px;
+    line-height: 1.08;
+    font-weight: 700;
+    color: var(--navy);
+  }
+  .section-sub {
+    font-size: 21px;
+    color: #475569;
+    line-height: 1.45;
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="bg-grid" id="bg-grid"></div>
+  <div class="orb" style="width:680px;height:680px;background:#fde68a;top:-220px;left:-120px;"></div>
+  <div class="orb" style="width:620px;height:620px;background:#bfdbfe;bottom:-220px;right:-100px;"></div>
+  <div class="orb" style="width:480px;height:480px;background:#a7f3d0;top:140px;right:180px;"></div>
+
+  <!-- Persistent Step HUD -->
+  <div id="hud">
+    <div class="hud-pill">
+      <div class="hud-dot" id="hud-dot"></div>
+      <div class="hud-step" id="hud-step">STEP 01 OF 06</div>
+      <div class="hud-sep">&bull;</div>
+      <div class="hud-sub" id="hud-sub">Self-Onboarding in 60 Seconds</div>
+    </div>
+    <div class="hud-role" id="hud-role">ROLE: <span class="gold" id="hud-role-val">SCHOOL OWNER</span></div>
+  </div>
+
+  <!-- CHAPTER 0: KINETIC 3D VFX OPENER (0 - 6s) -->
+  <section class="chapter" id="ch0">
+    <div id="ch0-wrap" style="text-align:center; transform-style:preserve-3d;">
+      <div id="ch0-shield" style="margin:0 auto 30px; width:172px; height:172px; position:relative; display:flex; align-items:center; justify-content:center;">
+        <svg viewBox="0 0 220 220" width="172" height="172" style="filter:drop-shadow(0 28px 50px rgba(15,29,51,0.32));">
+          <defs>
+            <linearGradient id="gShield" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#1e3a5f"/>
+              <stop offset="55%" stop-color="#0f1d33"/>
+              <stop offset="100%" stop-color="#0a1424"/>
+            </linearGradient>
+            <linearGradient id="gRim" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#fef08a"/>
+              <stop offset="50%" stop-color="#f59e0b"/>
+              <stop offset="100%" stop-color="#b45309"/>
+            </linearGradient>
+          </defs>
+          <path d="M110 14 L190 44 V112 C190 158 156 192 110 208 C64 192 30 158 30 112 V44 Z" fill="url(#gShield)" stroke="url(#gRim)" stroke-width="9"/>
+          <path d="M110 29 L175 53 V111 C175 148 147 177 110 191 C73 177 45 148 45 111 V53 Z" fill="none" stroke="#fde68a" stroke-opacity="0.4" stroke-width="2"/>
+          <text x="110" y="142" text-anchor="middle" font-family="Garamond,Georgia,serif" font-size="108" font-weight="700" fill="#fde68a">A</text>
+        </svg>
+      </div>
+      <div id="ch0-kicker" style="font-size:17px;font-weight:800;letter-spacing:0.34em;text-transform:uppercase;color:#b45309;margin-bottom:14px;">APEXIUM FOR SCHOOLS</div>
+      <h1 id="ch0-title" style="font-family:var(--font-serif);font-size:96px;line-height:1.02;font-weight:700;color:#0f1d33;letter-spacing:-0.015em;max-width:1380px;">
+        From Sign-Up to Full<br/>Digital Campus.
+      </h1>
+      <p id="ch0-sub" style="margin-top:26px;font-size:28px;color:#334155;font-weight:500;">
+        Every Feature. Every Role. Demonstrated Step by Step.
+      </p>
+      <div id="ch0-pills" style="margin-top:38px;display:flex;gap:14px;justify-content:center;flex-wrap:wrap;">
+        <span class="tag tag-navy" style="padding:10px 20px;font-size:13px;">School Owner</span>
+        <span class="tag tag-gold" style="padding:10px 20px;font-size:13px;">Parents</span>
+        <span class="tag tag-emerald" style="padding:10px 20px;font-size:13px;">Students</span>
+        <span class="tag tag-blue" style="padding:10px 20px;font-size:13px;">Teachers &amp; Gate</span>
+        <span class="tag tag-rose" style="padding:10px 20px;font-size:13px;">Bursary</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- CHAPTER 1: STEP 01 SELF-ONBOARDING (6 - 20s) -->
+  <section class="chapter" id="ch1">
+    <div id="ch1-camera" style="width:1920px;height:1080px;display:flex;align-items:center;justify-content:center;gap:64px;padding:100px 80px 60px;transform-style:preserve-3d;">
+      <!-- Main 3D Onboard Window -->
+      <div id="ch1-win" class="win" style="width:1080px;transform-style:preserve-3d;">
+        <div class="win-bar">
+          <div class="win-dot" style="background:#f87171;"></div>
+          <div class="win-dot" style="background:#fbbf24;"></div>
+          <div class="win-dot" style="background:#34d399;"></div>
+          <div class="win-url"><span class="lock">LOCK</span>school.apexium.com.ng/onboard</div>
+          <span class="tag tag-emerald" style="font-size:11px;">IP Auto-Localized</span>
+        </div>
+        <div style="padding:36px 42px;display:flex;flex-direction:column;gap:22px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;">
+            <div>
+              <span class="tag tag-gold">90 Days Free · No Card Needed</span>
+              <div style="font-family:var(--font-serif);font-size:36px;font-weight:700;color:var(--navy);margin-top:8px;">Register Your School</div>
+            </div>
+            <div id="ch1-geo" style="background:#f0fdf4;border:1.5px solid #86efac;border-radius:12px;padding:10px 16px;text-align:right;">
+              <div style="font-size:10px;font-weight:800;letter-spacing:0.1em;color:#166534;text-transform:uppercase;">Detected Location</div>
+              <div style="font-size:15px;font-weight:800;color:#0f172a;">₦ NGN · £ GBP · $ USD · GH₵ GHS</div>
+            </div>
+          </div>
+
+          <!-- Plan Selector Row -->
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px;">
+            <div style="border:1.5px solid #cbd5e1;border-radius:14px;padding:14px 16px;background:#f8fafc;">
+              <div style="font-weight:800;font-size:15px;color:#0f172a;">Starter</div>
+              <div style="font-family:var(--font-serif);font-size:26px;font-weight:700;color:var(--navy);">₦5,000<span style="font-family:var(--font-sans);font-size:13px;color:#64748b;">/mo</span></div>
+              <div style="font-size:12px;color:#64748b;">100 pupils · 1 campus</div>
+            </div>
+            <div id="ch1-plan-growth" style="border:2px solid #cbd5e1;border-radius:14px;padding:14px 16px;background:#ffffff;">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <span style="font-weight:800;font-size:15px;color:#0f172a;">Growth</span>
+                <span id="ch1-plan-badge" class="tag tag-gold" style="font-size:10px;padding:2px 8px;">Popular</span>
+              </div>
+              <div style="font-family:var(--font-serif);font-size:26px;font-weight:700;color:var(--navy);">₦20,000<span style="font-family:var(--font-sans);font-size:13px;color:#64748b;">/mo</span></div>
+              <div style="font-size:12px;color:#64748b;">500 pupils · 2 campuses</div>
+            </div>
+            <div style="border:1.5px solid #cbd5e1;border-radius:14px;padding:14px 16px;background:#f8fafc;">
+              <div style="font-weight:800;font-size:15px;color:#0f172a;">Prestige</div>
+              <div style="font-family:var(--font-serif);font-size:26px;font-weight:700;color:var(--navy);">₦50,000<span style="font-family:var(--font-sans);font-size:13px;color:#64748b;">/mo</span></div>
+              <div style="font-size:12px;color:#64748b;">2,000 pupils · White-label</div>
+            </div>
+          </div>
+
+          <!-- Form Inputs -->
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+            <div style="grid-column:span 2;">
+              <div class="field-label">School Name</div>
+              <div id="ch1-school-box" class="field-box"><span id="ch1-school-txt"></span><span class="caret" id="ch1-caret-1"></span></div>
+            </div>
+            <div>
+              <div class="field-label">Live School Web Address</div>
+              <div class="field-box" style="background:#f8fafc;font-family:ui-monospace,Consolas,monospace;font-size:14px;color:#1e40af;"><span id="ch1-slug-txt">school.apexium.com.ng/s/</span></div>
+            </div>
+            <div>
+              <div class="field-label">Owner Admin Email</div>
+              <div class="field-box" style="font-size:15px;"><span id="ch1-email-txt"></span></div>
+            </div>
+          </div>
+
+          <!-- Structure Preset -->
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;">
+            <div id="ch1-preset-uni" style="border:1.5px solid #cbd5e1;border-radius:12px;padding:12px 14px;background:#fff;">
+              <div style="font-weight:800;font-size:14px;color:var(--navy);">Unified Campus</div>
+              <div style="font-size:12px;color:#64748b;">Early Years + Primary + College</div>
+            </div>
+            <div style="border:1.5px solid #e2e8f0;border-radius:12px;padding:12px 14px;background:#f8fafc;">
+              <div style="font-weight:700;font-size:14px;color:#475569;">Nursery &amp; Primary</div>
+              <div style="font-size:12px;color:#94a3b8;">Creche – Basic 6</div>
+            </div>
+            <div style="border:1.5px solid #e2e8f0;border-radius:12px;padding:12px 14px;background:#f8fafc;">
+              <div style="font-weight:700;font-size:14px;color:#475569;">Secondary College</div>
+              <div style="font-size:12px;color:#94a3b8;">JSS1 – SS3</div>
+            </div>
+          </div>
+
+          <div id="ch1-submit" class="btn-primary" style="width:100%;font-size:18px;padding:18px;">
+            <span id="ch1-submit-txt">Create &amp; Launch My School (90 Days Free) &rarr;</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Callout + Isometric Trio Launch Reveal -->
+      <div id="ch1-side" style="width:610px;display:flex;flex-direction:column;gap:22px;">
+        <div id="ch1-intro-copy">
+          <div class="tag tag-blue" style="margin-bottom:14px;">Step 01 · Self-Service Launch</div>
+          <div class="section-title">Live in 60 Seconds.<br/>No Developer Needed.</div>
+          <p class="section-sub" style="margin-top:16px;">Prices and compliance automatically adapt to the school's country via IP detection.</p>
+        </div>
+
+        <div id="ch1-trio" style="display:flex;flex-direction:column;gap:14px;opacity:0;">
+          <div class="win" style="padding:18px 22px;display:flex;align-items:center;justify-content:space-between;border-left:6px solid #0f1d33;">
+            <div>
+              <div style="font-weight:800;font-size:18px;color:var(--navy);">1. Public School Website</div>
+              <div style="font-size:13px;color:#64748b;font-family:monospace;">/s/crownridge</div>
+            </div>
+            <span class="tag tag-emerald">LIVE</span>
+          </div>
+          <div class="win" style="padding:18px 22px;display:flex;align-items:center;justify-content:space-between;border-left:6px solid #2563eb;">
+            <div>
+              <div style="font-weight:800;font-size:18px;color:var(--navy);">2. Parent &amp; Student Portal</div>
+              <div style="font-size:13px;color:#64748b;font-family:monospace;">/s/crownridge/portal</div>
+            </div>
+            <span class="tag tag-emerald">LIVE</span>
+          </div>
+          <div class="win" style="padding:18px 22px;display:flex;align-items:center;justify-content:space-between;border-left:6px solid #f59e0b;">
+            <div>
+              <div style="font-weight:800;font-size:18px;color:var(--navy);">3. Staff Admin Dashboard</div>
+              <div style="font-size:13px;color:#64748b;font-family:monospace;">/admin · 5,000 Credits Ready</div>
+            </div>
+            <span class="tag tag-emerald">LIVE</span>
+          </div>
+          <div style="background:#065f46;color:#ffffff;padding:14px 20px;border-radius:12px;font-weight:700;font-size:15px;box-shadow:0 16px 34px rgba(4,120,87,0.28);">
+            &#10003; Instant Welcome Email Sent from noreply@apexium.com.ng
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CHAPTER 2: STEP 02 BRANDING, CLASSES & FEES (20 - 31.5s) -->
+  <section class="chapter" id="ch2">
+    <div style="width:1760px;padding-top:70px;display:grid;grid-template-columns:1.18fr 0.82fr;gap:54px;align-items:center;">
+      <div id="ch2-win" class="win">
+        <div class="win-bar">
+          <div class="win-dot" style="background:#f87171;"></div>
+          <div class="win-dot" style="background:#fbbf24;"></div>
+          <div class="win-dot" style="background:#34d399;"></div>
+          <div class="win-url"><span class="lock">LOCK</span>school.apexium.com.ng/admin &rarr; Control Panel</div>
+        </div>
+        <div style="padding:32px 36px;display:flex;flex-direction:column;gap:24px;">
+          <!-- School Header Live Preview -->
+          <div style="background:linear-gradient(120deg,#0f1d33,#1e3a5f);border-radius:14px;padding:18px 24px;color:#fff;display:flex;align-items:center;justify-content:space-between;">
+            <div style="display:flex;align-items:center;gap:16px;">
+              <div id="ch2-live-crest" style="width:52px;height:52px;border-radius:12px;border:2px solid #fde68a;background:#0a1424;display:flex;align-items:center;justify-content:center;font-family:var(--font-serif);font-size:28px;color:#fde68a;font-weight:700;">C</div>
+              <div>
+                <div style="font-family:var(--font-serif);font-size:24px;font-weight:700;">Crownridge Montessori &amp; College</div>
+                <div style="font-size:12px;color:#fde68a;letter-spacing:0.12em;text-transform:uppercase;">Excellence &amp; Character</div>
+              </div>
+            </div>
+            <span class="tag tag-gold">Branded Live</span>
+          </div>
+
+          <!-- 3 Upload Slots -->
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px;">
+            <div id="ch2-up-1" style="border:2px dashed #cbd5e1;border-radius:12px;padding:18px;text-align:center;background:#f8fafc;">
+              <div style="font-weight:800;font-size:14px;color:var(--navy);">School Crest Logo</div>
+              <div id="ch2-up-1-st" style="font-size:12px;color:#64748b;margin-top:6px;">Uploading...</div>
+            </div>
+            <div id="ch2-up-2" style="border:2px dashed #cbd5e1;border-radius:12px;padding:18px;text-align:center;background:#f8fafc;">
+              <div style="font-weight:800;font-size:14px;color:var(--navy);">Official School Stamp</div>
+              <div id="ch2-up-2-st" style="font-size:12px;color:#64748b;margin-top:6px;">Uploading...</div>
+            </div>
+            <div id="ch2-up-3" style="border:2px dashed #cbd5e1;border-radius:12px;padding:18px;text-align:center;background:#f8fafc;">
+              <div style="font-weight:800;font-size:14px;color:var(--navy);">Principal Signature</div>
+              <div id="ch2-up-3-st" style="font-size:12px;color:#64748b;margin-top:6px;">Uploading...</div>
+            </div>
+          </div>
+
+          <!-- Grading Split Meter -->
+          <div style="border:1.5px solid #e2e8f0;border-radius:14px;padding:18px 22px;">
+            <div style="display:flex;justify-content:space-between;margin-bottom:10px;">
+              <span style="font-weight:800;font-size:14px;color:var(--navy);">Assessment Grading Structure</span>
+              <span style="font-size:13px;font-weight:700;color:#1e40af;">Total: 100%</span>
+            </div>
+            <div style="height:26px;border-radius:8px;overflow:hidden;display:flex;background:#f1f5f9;">
+              <div id="ch2-ca1" style="width:0%;background:#f59e0b;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;color:#0f172a;">CA1 20%</div>
+              <div id="ch2-ca2" style="width:0%;background:#2563eb;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;color:#fff;">CA2 20%</div>
+              <div id="ch2-ex" style="width:0%;background:#0f1d33;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;color:#fde68a;">EXAM 60%</div>
+            </div>
+          </div>
+
+          <!-- Classes & Fee Templates -->
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+            <div style="border:1.5px solid #e2e8f0;border-radius:14px;padding:16px 20px;">
+              <div style="font-weight:800;font-size:14px;color:var(--navy);margin-bottom:10px;">Academic Divisions &amp; Classes</div>
+              <div style="display:flex;flex-wrap:wrap;gap:6px;font-size:12px;font-weight:700;">
+                <span class="tag tag-gold">Creche</span><span class="tag tag-gold">Nursery 1–2</span>
+                <span class="tag tag-blue">Basic 1–6</span><span class="tag tag-emerald">JSS1–SS3</span>
+              </div>
+              <div style="font-size:12px;color:#64748b;margin-top:10px;">12 Core Subjects &amp; Auto-Comment Bands Ready</div>
+            </div>
+            <div style="border:1.5px solid #e2e8f0;border-radius:14px;padding:16px 20px;">
+              <div style="font-weight:800;font-size:14px;color:var(--navy);margin-bottom:8px;">Termly Fee Schedule</div>
+              <div style="font-size:13px;display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid #f1f5f9;"><span>Early Years</span><b>₦55,000</b></div>
+              <div style="font-size:13px;display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid #f1f5f9;"><span>Primary (Basic 1–6)</span><b>₦85,000</b></div>
+              <div style="font-size:13px;display:flex;justify-content:space-between;padding:4px 0;"><span>College (JSS1–SS3)</span><b>₦110,000</b></div>
+            </div>
+          </div>
+
+          <div style="display:flex;align-items:center;justify-content:space-between;background:#fffbeb;border:1.5px solid #fcd34d;border-radius:12px;padding:14px 20px;">
+            <span style="font-size:14px;font-weight:700;color:#92400e;">Pinned Notice: "2027/2028 Admissions Are Now Open"</span>
+            <span id="ch2-pub-btn" class="btn-navy" style="padding:9px 18px;font-size:13px;">Publish Live</span>
+          </div>
+        </div>
+      </div>
+
+      <div id="ch2-copy" style="space-y:16px;">
+        <span class="tag tag-gold" style="margin-bottom:14px;">Step 02 · Complete Self-Control</span>
+        <h2 class="section-title" style="margin-top:12px;">Your Crest.<br/>Your Rules.<br/>Your Fees.</h2>
+        <p class="section-sub" style="margin-top:18px;">Upload your logo, stamp, and signature once. They automatically appear on every receipt, report card, and admission offer letter.</p>
+        <div style="margin-top:28px;display:flex;flex-direction:column;gap:12px;font-size:17px;font-weight:700;color:var(--navy);">
+          <div><span style="color:var(--emerald);margin-right:10px;">&#10003;</span>Unlimited Classes, Arms &amp; Subjects</div>
+          <div><span style="color:var(--emerald);margin-right:10px;">&#10003;</span>Custom CA1 / CA2 / Exam Splits</div>
+          <div><span style="color:var(--emerald);margin-right:10px;">&#10003;</span>Daily Notices, Galleries &amp; Campus Videos</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CHAPTER 3: STEP 03 ADMISSIONS, TOURS & OFFER LETTER (31.5 - 43s) -->
+  <section class="chapter" id="ch3">
+    <div style="width:1760px;padding-top:70px;display:grid;grid-template-columns:1fr 1fr;gap:52px;align-items:center;">
+      <!-- Left: Parent Admissions Form -->
+      <div id="ch3-form-win" class="win">
+        <div class="win-bar">
+          <div class="win-dot" style="background:#f87171;"></div>
+          <div class="win-dot" style="background:#fbbf24;"></div>
+          <div class="win-dot" style="background:#34d399;"></div>
+          <div class="win-url"><span class="lock">LOCK</span>school.apexium.com.ng/s/crownridge/admissions</div>
+        </div>
+        <div style="padding:32px 36px;display:flex;flex-direction:column;gap:18px;">
+          <div>
+            <span class="tag tag-blue">Prospective Parent View</span>
+            <div style="font-family:var(--font-serif);font-size:34px;font-weight:700;color:var(--navy);margin-top:6px;">Online Admission Application</div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+            <div>
+              <div class="field-label">Applicant Name</div>
+              <div class="field-box focused"><span id="ch3-name-txt"></span><span class="caret" id="ch3-caret"></span></div>
+            </div>
+            <div>
+              <div class="field-label">Applying Class</div>
+              <div class="field-box">Primary · Basic 4</div>
+            </div>
+            <div style="grid-column:span 2;">
+              <div class="field-label">Parent Email &amp; Phone</div>
+              <div class="field-box">adeyemi.family@gmail.com &bull; 0803 555 0192</div>
+            </div>
+          </div>
+          <div style="background:#eff6ff;border:1.5px solid #bfdbfe;border-radius:12px;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;">
+            <div>
+              <div style="font-weight:800;font-size:14px;color:#1e3a8a;">Campus Tour Booked</div>
+              <div style="font-size:13px;color:#3b82f6;">Thursday, 10:00 AM · Main Campus</div>
+            </div>
+            <span class="tag tag-blue">CONFIRMED</span>
+          </div>
+          <div id="ch3-submit-btn" class="btn-primary" style="width:100%;font-size:17px;padding:16px;">Submit Application &rarr;</div>
+        </div>
+      </div>
+
+      <!-- Right: 3D Pop-Out Confirmation & Stamped Offer Letter -->
+      <div style="display:flex;flex-direction:column;gap:22px;transform-style:preserve-3d;">
+        <div id="ch3-ref-card" class="win" style="padding:26px 32px;border-left:7px solid #10b981;opacity:0;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span class="tag tag-emerald">Instant Email Sent</span>
+            <span style="font-size:12px;font-weight:700;color:#64748b;">Ref: APP-2027-8492A</span>
+          </div>
+          <div style="font-family:var(--font-serif);font-size:32px;font-weight:700;color:var(--navy);margin-top:8px;">Application Received</div>
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px;text-align:center;font-size:12px;font-weight:800;">
+            <div style="background:#d1fae5;color:#065f46;padding:10px;border-radius:8px;">1. Submitted &#10003;</div>
+            <div style="background:#dbeafe;color:#1e40af;padding:10px;border-radius:8px;">2. Tour Booked &#10003;</div>
+            <div id="ch3-step3" style="background:#f1f5f9;color:#64748b;padding:10px;border-radius:8px;">3. Enrol</div>
+          </div>
+        </div>
+
+        <div id="ch3-letter" class="win" style="padding:28px 34px;border:2px solid #f59e0b;background:linear-gradient(180deg,#ffffff,#fffbeb);opacity:0;">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+            <div>
+              <div style="font-size:11px;font-weight:800;letter-spacing:0.18em;color:#b45309;text-transform:uppercase;">Official Provisional Offer Letter</div>
+              <div style="font-family:var(--font-serif);font-size:30px;font-weight:700;color:var(--navy);margin-top:4px;">Welcome, Zainab Adeyemi</div>
+              <div style="font-size:14px;color:#475569;margin-top:6px;">Assigned Class: <b>Basic 4 Gold</b> &bull; Admission No: <b style="font-family:monospace;color:#065f46;">CRS-2027-014</b></div>
+            </div>
+            <div style="width:66px;height:66px;border-radius:999px;border:3px solid #047857;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:900;color:#047857;transform:rotate(-12deg);text-align:center;line-height:1.1;">ADMIT<br/>2027</div>
+          </div>
+          <div style="margin-top:16px;padding-top:14px;border-top:1px solid #fde68a;font-size:13px;color:#78350f;display:flex;justify-content:space-between;">
+            <span>Signed: Proprietress &amp; Admissions Office</span>
+            <span style="font-weight:800;">Printable PDF Ready &#10003;</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CHAPTER 4: STEP 04 STUDENT & PARENT PORTAL (43 - 58s) -->
+  <section class="chapter" id="ch4">
+    <div style="width:1780px;padding-top:70px;display:grid;grid-template-columns:1.05fr 0.95fr 0.95fr;gap:28px;align-items:stretch;">
+      <!-- Card 1: Verified Report Card -->
+      <div id="ch4-report" class="win" style="display:flex;flex-direction:column;">
+        <div style="background:var(--navy);color:#fff;padding:20px 24px;">
+          <span class="tag tag-gold" style="font-size:10px;padding:3px 10px;">Result Checker</span>
+          <div style="font-family:var(--font-serif);font-size:28px;font-weight:700;margin-top:8px;">Official Report Card</div>
+          <div style="font-size:12px;color:#cbd5e1;">CRS-2027-014 · First Term</div>
+        </div>
+        <div style="padding:22px 24px;flex:1;display:flex;flex-direction:column;gap:14px;">
+          <div>
+            <div style="display:flex;justify-content:space-between;font-size:14px;font-weight:700;margin-bottom:5px;"><span>Mathematics</span><span>94% · A1</span></div>
+            <div style="height:10px;background:#f1f5f9;border-radius:999px;overflow:hidden;"><div id="ch4-bar-1" style="height:100%;width:0%;background:#0f1d33;"></div></div>
+          </div>
+          <div>
+            <div style="display:flex;justify-content:space-between;font-size:14px;font-weight:700;margin-bottom:5px;"><span>English Language</span><span>88% · A1</span></div>
+            <div style="height:10px;background:#f1f5f9;border-radius:999px;overflow:hidden;"><div id="ch4-bar-2" style="height:100%;width:0%;background:#2563eb;"></div></div>
+          </div>
+          <div>
+            <div style="display:flex;justify-content:space-between;font-size:14px;font-weight:700;margin-bottom:5px;"><span>Basic Science</span><span>91% · A1</span></div>
+            <div style="height:10px;background:#f1f5f9;border-radius:999px;overflow:hidden;"><div id="ch4-bar-3" style="height:100%;width:0%;background:#10b981;"></div></div>
+          </div>
+          <div>
+            <div style="display:flex;justify-content:space-between;font-size:14px;font-weight:700;margin-bottom:5px;"><span>ICT &amp; Computing</span><span>96% · A1</span></div>
+            <div style="height:10px;background:#f1f5f9;border-radius:999px;overflow:hidden;"><div id="ch4-bar-4" style="height:100%;width:0%;background:#f59e0b;"></div></div>
+          </div>
+          <div style="margin-top:auto;background:#f8fafc;border:1.5px solid #e2e8f0;border-radius:12px;padding:14px 16px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span style="font-weight:800;color:var(--navy);">Average: 92.3%</span>
+              <span style="color:#f59e0b;font-size:16px;">&#9733;&#9733;&#9733;&#9733;&#9733;</span>
+            </div>
+            <div style="font-size:12px;color:#475569;margin-top:4px;">Psychomotor Traits · Crest &amp; Signature Stamped</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Card 2: Timed CBT Exam & e-Learning -->
+      <div id="ch4-cbt" class="win" style="display:flex;flex-direction:column;">
+        <div style="background:linear-gradient(135deg,#1e40af,#2563eb);color:#fff;padding:20px 24px;display:flex;justify-content:space-between;align-items:flex-start;">
+          <div>
+            <span class="tag" style="background:rgba(255,255,255,0.2);color:#fff;font-size:10px;padding:3px 10px;">Timed CBT Exam</span>
+            <div style="font-family:var(--font-serif);font-size:28px;font-weight:700;margin-top:8px;">Mathematics Quiz</div>
+          </div>
+          <div id="ch4-timer" style="background:rgba(15,23,42,0.35);padding:6px 12px;border-radius:8px;font-family:monospace;font-size:16px;font-weight:800;">14:48</div>
+        </div>
+        <div style="padding:22px 24px;flex:1;display:flex;flex-direction:column;gap:12px;">
+          <div style="font-size:16px;font-weight:700;color:var(--navy);">Q4. Solve for x: 3x + 4 = 40</div>
+          <div style="border:1.5px solid #cbd5e1;border-radius:10px;padding:12px 14px;font-size:14px;font-weight:600;">A.  x = 10</div>
+          <div id="ch4-opt-b" style="border:2px solid #cbd5e1;border-radius:10px;padding:12px 14px;font-size:14px;font-weight:700;">B.  x = 12</div>
+          <div style="border:1.5px solid #cbd5e1;border-radius:10px;padding:12px 14px;font-size:14px;font-weight:600;">C.  x = 14</div>
+          <div id="ch4-cbt-submit" class="btn-navy" style="width:100%;margin-top:4px;">Submit Exam</div>
+          <div id="ch4-cbt-score" style="background:#d1fae5;border:1.5px solid #6ee7b7;border-radius:12px;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;opacity:0;">
+            <span style="font-weight:800;color:#065f46;font-size:15px;">Score: 95% · Distinction!</span>
+            <span class="tag tag-emerald" style="font-size:10px;">AUTO-GRADED</span>
+          </div>
+          <div style="margin-top:auto;border-top:1px solid #e2e8f0;padding-top:12px;font-size:13px;font-weight:700;color:#1e40af;">
+            &#9654; e-Learning Video Lesson Unlocked (PIN Verified)
+          </div>
+        </div>
+      </div>
+
+      <!-- Card 3: Paystack Fees & Official Receipt -->
+      <div id="ch4-fees" class="win" style="display:flex;flex-direction:column;">
+        <div style="background:linear-gradient(135deg,#047857,#10b981);color:#fff;padding:20px 24px;">
+          <span class="tag" style="background:rgba(255,255,255,0.2);color:#fff;font-size:10px;padding:3px 10px;">Tuition &amp; Receipts</span>
+          <div style="font-family:var(--font-serif);font-size:28px;font-weight:700;margin-top:8px;">School Fees Portal</div>
+          <div style="font-size:12px;color:#d1fae5;">Dedicated Student Virtual Account</div>
+        </div>
+        <div style="padding:22px 24px;flex:1;display:flex;flex-direction:column;gap:14px;">
+          <div style="background:#f8fafc;border:1.5px solid #cbd5e1;border-radius:12px;padding:14px 16px;">
+            <div style="font-size:11px;font-weight:800;color:#64748b;text-transform:uppercase;">First Term Tuition · Basic 4</div>
+            <div style="font-family:var(--font-serif);font-size:36px;font-weight:700;color:var(--navy);">₦85,000</div>
+            <div style="font-size:12px;color:#475569;font-family:monospace;">Bank Transfer · Wema · 8920145521</div>
+          </div>
+          <div id="ch4-pay-btn" class="btn-primary" style="width:100%;">Pay Online via Paystack</div>
+          <div id="ch4-receipt" style="margin-top:auto;border:2px solid #10b981;background:#ecfdf5;border-radius:14px;padding:18px;opacity:0;">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span style="font-size:11px;font-weight:900;letter-spacing:0.12em;color:#065f46;text-transform:uppercase;">Official Receipt</span>
+              <span style="border:2px solid #047857;padding:2px 8px;border-radius:6px;font-weight:900;font-size:11px;color:#047857;">PAID</span>
+            </div>
+            <div style="font-family:monospace;font-size:16px;font-weight:800;color:#0f172a;margin-top:8px;">RCP-2027-9041</div>
+            <div style="font-size:12px;color:#065f46;margin-top:4px;">Emailed instantly · Printable with school logo</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CHAPTER 5: STEP 05 STAFF, ANTI-CHEAT QR, SAFE PICK-UP & TEACHER TOOLS (58 - 71s) -->
+  <section class="chapter" id="ch5">
+    <div style="width:1780px;padding-top:70px;display:grid;grid-template-columns:1fr 1.15fr 1fr;gap:30px;align-items:stretch;">
+      <!-- Left: Staff Approval & Teacher Roll Call -->
+      <div id="ch5-staff" class="win" style="padding:26px;display:flex;flex-direction:column;gap:18px;">
+        <span class="tag tag-gold">Staff &amp; Permissions</span>
+        <div style="font-family:var(--font-serif);font-size:30px;font-weight:700;color:var(--navy);line-height:1.15;">One-Click Staff Approval</div>
+        <div style="border:1.5px solid #e2e8f0;border-radius:14px;padding:16px;background:#f8fafc;">
+          <div style="font-weight:800;font-size:16px;color:var(--navy);">Mr. David Okafor</div>
+          <div style="font-size:13px;color:#64748b;">Mathematics Teacher</div>
+          <div style="margin-top:12px;display:flex;justify-content:space-between;align-items:center;">
+            <span id="ch5-st-badge" class="tag tag-gold">Pending</span>
+            <span id="ch5-approve-btn" class="btn-navy" style="padding:8px 16px;font-size:12px;">Approve Access</span>
+          </div>
+        </div>
+        <div style="border-top:1px solid #e2e8f0;padding-top:16px;">
+          <div style="font-weight:800;font-size:14px;color:var(--navy);margin-bottom:8px;">1-Tap Class Roll Call</div>
+          <div style="display:flex;justify-content:space-between;font-size:14px;font-weight:700;color:#065f46;background:#d1fae5;padding:12px 14px;border-radius:10px;">
+            <span>Basic 4 Gold</span><span>28 / 28 Present &#10003;</span>
+          </div>
+        </div>
+        <div style="margin-top:auto;border:1.5px solid #bfdbfe;background:#eff6ff;border-radius:12px;padding:14px 16px;">
+          <div style="font-weight:800;font-size:13px;color:#1e3a8a;">Lesson &amp; CBT Generator</div>
+          <div style="font-size:12px;color:#3b82f6;margin-top:4px;">Drafted Week 5 Lesson Note + 10 Quiz Questions in 3s</div>
+        </div>
+      </div>
+
+      <!-- Center: Live 45s Rotating Gate QR Kiosk + GPS Geofence -->
+      <div id="ch5-kiosk" class="win" style="background:linear-gradient(180deg,#0f1d33,#162947);color:#fff;padding:28px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:16px;border:2px solid #f59e0b;">
+        <span class="tag" style="background:rgba(245,158,11,0.2);color:#fde68a;border:1px solid rgba(253,230,138,0.4);">Anti-Cheat Smart Attendance</span>
+        <div style="font-family:var(--font-serif);font-size:32px;font-weight:700;">Live Gate Kiosk</div>
+        <div style="position:relative;width:210px;height:210px;display:flex;align-items:center;justify-content:center;">
+          <div id="ch5-radar" style="position:absolute;inset:-14px;border-radius:999px;border:3px solid #10b981;opacity:0.6;"></div>
+          <div style="background:#ffffff;border-radius:18px;padding:16px;box-shadow:0 20px 50px rgba(0,0,0,0.35);">
+            <!-- Crisp Vector QR Pattern -->
+            <svg viewBox="0 0 100 100" width="144" height="144">
+              <rect width="100" height="100" fill="#fff"/>
+              <rect x="6" y="6" width="26" height="26" fill="#0f1d33"/><rect x="11" y="11" width="16" height="16" fill="#fff"/><rect x="15" y="15" width="8" height="8" fill="#0f1d33"/>
+              <rect x="68" y="6" width="26" height="26" fill="#0f1d33"/><rect x="73" y="11" width="16" height="16" fill="#fff"/><rect x="77" y="15" width="8" height="8" fill="#0f1d33"/>
+              <rect x="6" y="68" width="26" height="26" fill="#0f1d33"/><rect x="11" y="73" width="16" height="16" fill="#fff"/><rect x="15" y="77" width="8" height="8" fill="#0f1d33"/>
+              <rect x="40" y="10" width="8" height="8" fill="#0f1d33"/><rect x="52" y="16" width="8" height="8" fill="#0f1d33"/>
+              <rect x="40" y="36" width="20" height="20" fill="#f59e0b"/>
+              <rect x="10" y="42" width="12" height="8" fill="#0f1d33"/><rect x="68" y="42" width="10" height="12" fill="#0f1d33"/><rect x="84" y="54" width="8" height="14" fill="#0f1d33"/>
+              <rect x="42" y="68" width="14" height="8" fill="#0f1d33"/><rect x="66" y="72" width="24" height="8" fill="#0f1d33"/><rect x="48" y="84" width="18" height="10" fill="#0f1d33"/>
+            </svg>
+          </div>
+        </div>
+        <div id="ch5-countdown" style="font-size:15px;font-weight:800;color:#fde68a;">Rotates Every 45s · Defeats Screenshots</div>
+        <div style="width:100%;display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:12px;font-weight:700;margin-top:auto;">
+          <div style="background:rgba(255,255,255,0.1);padding:10px;border-radius:10px;">GPS Campus Geofence</div>
+          <div style="background:rgba(255,255,255,0.1);padding:10px;border-radius:10px;">1-Phone Device Lock</div>
+        </div>
+      </div>
+
+      <!-- Right: Parent Arrival Alert & Safe Pick-Up PIN -->
+      <div id="ch5-parent" class="win" style="padding:26px;display:flex;flex-direction:column;gap:18px;">
+        <span class="tag tag-emerald">Parent Safeguarding</span>
+        <div style="font-family:var(--font-serif);font-size:30px;font-weight:700;color:var(--navy);line-height:1.15;">Real-Time Peace of Mind</div>
+        <div id="ch5-alert" style="background:#ecfdf5;border:2px solid #10b981;border-radius:14px;padding:18px;">
+          <div style="font-size:11px;font-weight:900;color:#047857;letter-spacing:0.1em;text-transform:uppercase;">Arrival Alert · 07:42 AM</div>
+          <div style="font-size:18px;font-weight:800;color:#0f172a;margin-top:4px;">Zainab Checked In Safely</div>
+          <div style="font-size:13px;color:#065f46;margin-top:2px;">Scanned Student ID Card at Main Gate</div>
+        </div>
+        <div style="background:#fffbeb;border:1.5px solid #fcd34d;border-radius:14px;padding:18px;text-align:center;">
+          <div style="font-size:11px;font-weight:800;color:#92400e;letter-spacing:0.12em;text-transform:uppercase;">Authorised Pick-Up PIN</div>
+          <div style="font-family:monospace;font-size:40px;font-weight:900;color:var(--navy);letter-spacing:0.12em;margin-top:4px;">482-915</div>
+          <div style="font-size:12px;color:#78350f;margin-top:4px;">Verified before pupil leaves school gate</div>
+        </div>
+        <div style="margin-top:auto;font-size:13px;font-weight:700;color:#334155;background:#f1f5f9;padding:12px 16px;border-radius:10px;display:flex;justify-content:space-between;">
+          <span>School Bus Route B</span><span style="color:#1e40af;">In Transit &#10003;</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CHAPTER 6: STEP 06 APPLE BENTO 5-TILE EXECUTIVE SHOWCASE (71 - 81.5s) -->
+  <section class="chapter" id="ch6">
+    <div style="width:1760px;padding-top:76px;display:flex;flex-direction:column;gap:22px;">
+      <div style="display:flex;justify-content:space-between;align-items:flex-end;">
+        <div>
+          <span class="tag tag-navy" style="margin-bottom:8px;">Step 06 · Bursary, CRM &amp; Executive Brief</span>
+          <h2 class="section-title" style="font-size:48px;margin-top:6px;">Command Your Entire Campus at a Glance</h2>
+        </div>
+        <div style="font-size:17px;font-weight:700;color:#475569;">5 Connected Systems Working Automatically</div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1.25fr 1fr 1fr;grid-template-rows:260px 260px;gap:22px;">
+        <!-- Tile 1 (Span 2 rows): Bursary Collection Gauge -->
+        <div id="ch6-t1" class="win" style="grid-row:span 2;padding:34px;display:flex;flex-direction:column;justify-content:space-between;background:linear-gradient(160deg,#ffffff,#fffbeb);">
+          <div>
+            <span class="tag tag-gold">Bursary &amp; Ledger</span>
+            <div style="font-family:var(--font-serif);font-size:34px;font-weight:700;color:var(--navy);margin-top:10px;">Fee Collection Rate</div>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:center;position:relative;height:250px;">
+            <svg viewBox="0 0 220 220" width="240" height="240">
+              <circle cx="110" cy="110" r="90" fill="none" stroke="#e2e8f0" stroke-width="20"/>
+              <circle id="ch6-arc" cx="110" cy="110" r="90" fill="none" stroke="#10b981" stroke-width="20" stroke-linecap="round" stroke-dasharray="565.5" stroke-dashoffset="565.5" transform="rotate(-90 110 110)"/>
+            </svg>
+            <div style="position:absolute;text-align:center;">
+              <div id="ch6-pct" style="font-family:var(--font-serif);font-size:64px;font-weight:700;color:var(--navy);line-height:1;">0%</div>
+              <div style="font-size:12px;font-weight:800;color:#047857;letter-spacing:0.12em;text-transform:uppercase;margin-top:4px;">Collected</div>
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;text-align:center;font-size:12px;font-weight:700;">
+            <div style="background:#f8fafc;border:1px solid #e2e8f0;padding:10px;border-radius:10px;">Expenses</div>
+            <div style="background:#f8fafc;border:1px solid #e2e8f0;padding:10px;border-radius:10px;">Requisitions</div>
+            <div style="background:#f8fafc;border:1px solid #e2e8f0;padding:10px;border-radius:10px;">Inventory</div>
+          </div>
+        </div>
+
+        <!-- Tile 2: Offline Cash/POS Sync -->
+        <div id="ch6-t2" class="win" style="padding:28px;display:flex;flex-direction:column;justify-content:space-between;">
+          <span class="tag tag-emerald" style="align-self:flex-start;">Offline-First Bursary</span>
+          <div>
+            <div style="font-family:var(--font-serif);font-size:30px;font-weight:700;color:var(--navy);">Zero Downtime Cash/POS</div>
+            <div style="font-size:14px;color:#475569;margin-top:6px;">Works without internet &amp; syncs safely when back online.</div>
+          </div>
+          <div id="ch6-sync-pill" style="background:#d1fae5;color:#065f46;font-weight:800;font-size:14px;padding:10px 14px;border-radius:10px;">
+            3 Offline Receipts &rarr; Auto-Synced &#10003;
+          </div>
+        </div>
+
+        <!-- Tile 3: Daily Automated Reminders -->
+        <div id="ch6-t3" class="win" style="padding:28px;display:flex;flex-direction:column;justify-content:space-between;">
+          <span class="tag tag-blue" style="align-self:flex-start;">Daily Automation</span>
+          <div>
+            <div style="font-family:var(--font-serif);font-size:30px;font-weight:700;color:var(--navy);">Automatic Reminders</div>
+            <div style="font-size:14px;color:#475569;margin-top:6px;">Fee alerts, tour reminders &amp; renewal notices sent automatically.</div>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;font-size:12px;font-weight:800;color:#1e40af;">
+            <span style="background:#dbeafe;padding:5px 10px;border-radius:8px;">30d</span>
+            <span style="background:#dbeafe;padding:5px 10px;border-radius:8px;">15d</span>
+            <span style="background:#dbeafe;padding:5px 10px;border-radius:8px;">7d</span>
+            <span style="background:#dbeafe;padding:5px 10px;border-radius:8px;">3d</span>
+            <span style="background:#dbeafe;padding:5px 10px;border-radius:8px;">1d</span>
+          </div>
+        </div>
+
+        <!-- Tile 4: Segmented CRM Email Broadcast -->
+        <div id="ch6-t4" class="win" style="padding:28px;display:flex;flex-direction:column;justify-content:space-between;">
+          <span class="tag tag-rose" style="align-self:flex-start;">Lead CRM &amp; Broadcast</span>
+          <div>
+            <div style="font-family:var(--font-serif);font-size:30px;font-weight:700;color:var(--navy);">Targeted Group Emails</div>
+            <div style="font-size:14px;color:#475569;margin-top:6px;">Segment leads by tag &amp; send campaigns directly from your dashboard.</div>
+          </div>
+          <div style="background:#ffe4e6;color:#9f1239;font-weight:800;font-size:14px;padding:10px 14px;border-radius:10px;">
+            Admitted Parents &middot; 142 Sent &#10003;
+          </div>
+        </div>
+
+        <!-- Tile 5: Executive Morning Brief -->
+        <div id="ch6-t5" class="win" style="padding:28px;background:var(--navy);color:#fff;display:flex;flex-direction:column;justify-content:space-between;">
+          <span class="tag" style="background:rgba(253,230,138,0.2);color:#fde68a;align-self:flex-start;">Executive Brief</span>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+            <div><div style="font-family:var(--font-serif);font-size:38px;color:#fde68a;line-height:1;">412</div><div style="font-size:12px;color:#cbd5e1;">Present Today</div></div>
+            <div><div style="font-family:var(--font-serif);font-size:38px;color:#6ee7b7;line-height:1;">14</div><div style="font-size:12px;color:#cbd5e1;">New Admissions</div></div>
+          </div>
+          <div style="font-size:13px;color:#94a3b8;font-weight:600;">100% Isolated Per-School Database</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CHAPTER 7: GRAND BRIGHT 3D FINALE (81.5 - 90s) -->
+  <section class="chapter" id="ch7">
+    <div id="ch7-wrap" style="text-align:center;max-width:1300px;padding:40px;">
+      <div id="ch7-crest" style="margin:0 auto 26px;width:156px;height:156px;">
+        <svg viewBox="0 0 220 220" width="156" height="156" style="filter:drop-shadow(0 28px 54px rgba(15,29,51,0.32));">
+          <path d="M110 14 L190 44 V112 C190 158 156 192 110 208 C64 192 30 158 30 112 V44 Z" fill="#0f1d33" stroke="#f59e0b" stroke-width="9"/>
+          <path d="M110 29 L175 53 V111 C175 148 147 177 110 191 C73 177 45 148 45 111 V53 Z" fill="none" stroke="#fde68a" stroke-opacity="0.45" stroke-width="2"/>
+          <text x="110" y="142" text-anchor="middle" font-family="Garamond,Georgia,serif" font-size="108" font-weight="700" fill="#fde68a">A</text>
+        </svg>
+      </div>
+      <div style="font-family:var(--font-serif);font-size:84px;font-weight:700;letter-spacing:0.14em;color:var(--navy);line-height:1;">APEXIUM</div>
+      <div style="font-size:17px;font-weight:800;letter-spacing:0.32em;text-transform:uppercase;color:#b45309;margin-top:10px;">Every School. Ready Today.</div>
+
+      <div style="margin:36px auto;display:grid;grid-template-columns:repeat(3,1fr);gap:22px;max-width:1080px;">
+        <div class="win" style="padding:22px 24px;">
+          <div style="font-family:var(--font-serif);font-size:38px;font-weight:700;color:var(--emerald-dk);">90 Days</div>
+          <div style="font-size:14px;font-weight:700;color:#475569;margin-top:4px;">Free Full-Feature Trial</div>
+        </div>
+        <div class="win" style="padding:22px 24px;">
+          <div style="font-family:var(--font-serif);font-size:38px;font-weight:700;color:var(--navy);">100%</div>
+          <div style="font-size:14px;font-weight:700;color:#475569;margin-top:4px;">Isolated Per School</div>
+        </div>
+        <div class="win" style="padding:22px 24px;">
+          <div style="font-family:var(--font-serif);font-size:38px;font-weight:700;color:#b45309;">₦5k / $12</div>
+          <div style="font-size:14px;font-weight:700;color:#475569;margin-top:4px;">Starting Monthly Plan</div>
+        </div>
+      </div>
+
+      <div id="ch7-cta" class="btn-primary" style="font-size:22px;padding:22px 48px;border-radius:16px;">
+        Launch Your School Free &rarr; school.apexium.com.ng/onboard
+      </div>
+      <div style="margin-top:26px;font-size:18px;font-weight:700;color:#475569;">
+        WhatsApp: +1 424 546 0129 &nbsp;&bull;&nbsp; info@apexium.com.ng
+      </div>
+    </div>
+  </section>
+
+  <!-- Diagonal VFX Light Wipe -->
+  <div id="wipe"><div class="beam" id="wipe-beam"></div></div>
+
+  <!-- Confetti Layer -->
+  <div id="confetti"></div>
+
+  <!-- Ripple Shockwave Layer -->
+  <div id="ripple-wrap"></div>
+
+  <!-- Precision Vector Cursor -->
+  <svg id="cursor" width="44" height="44" viewBox="0 0 36 36">
+    <path d="M5 3 L30 16 L18 19 L14 31 Z" fill="#0f1d33" stroke="#ffffff" stroke-width="2.5" stroke-linejoin="round"/>
+  </svg>
+
+  <!-- Bottom Timeline Progress -->
+  <div id="progress-rail"><div id="progress-fill"></div></div>
+</div>
+
+<script>
+(function () {
+  const TOTAL = 90.0;
+  const $ = (id) => document.getElementById(id);
+  const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+  const eOut = (t) => 1 - Math.pow(1 - clamp(t), 3);
+  const eIO = (t) => { t = clamp(t); return t < 0.5 ? 2*t*t : 1 - Math.pow(-2*t+2, 2)/2; };
+  const eBack = (t) => { t = clamp(t); const c = 1.70158; return 1 + (c+1)*Math.pow(t-1,3) + c*Math.pow(t-1,2); };
+
+  // Build reusable confetti pieces
+  const confBox = $('confetti');
+  const confColors = ['#f59e0b', '#10b981', '#2563eb', '#e11d48', '#fde68a', '#0f1d33'];
+  const confPieces = [];
+  for (let i = 0; i < 42; i++) {
+    const el = document.createElement('div');
+    el.className = 'conf-piece';
+    el.style.background = confColors[i % confColors.length];
+    confBox.appendChild(el);
+    const angle = (i / 42) * Math.PI * 2 + (i % 5) * 0.14;
+    const speed = 180 + (i * 53 % 360);
+    confPieces.push({ el, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed - 180, rot: (i * 77) % 360 });
+  }
+
+  // Build reusable ripples
+  const rippleWrap = $('ripple-wrap');
+  const clicks = [
+    { t: 9.2, x: 640, y: 410, color: '#f59e0b' },     // Growth plan
+    { t: 14.3, x: 355, y: 742, color: '#2563eb' },    // Unified campus
+    { t: 15.8, x: 640, y: 848, color: '#10b981' },    // Create & Launch
+    { t: 30.2, x: 965, y: 846, color: '#0f1d33' },    // Publish notice
+    { t: 35.8, x: 525, y: 736, color: '#10b981' },    // Submit admission
+    { t: 49.5, x: 965, y: 515, color: '#2563eb' },    // CBT Option B
+    { t: 50.8, x: 965, y: 635, color: '#10b981' },    // CBT Submit
+    { t: 54.6, x: 1525, y: 575, color: '#10b981' },   // Paystack Pay
+    { t: 60.0, x: 465, y: 492, color: '#10b981' },    // Approve Staff
+    { t: 86.2, x: 960, y: 800, color: '#f59e0b' },    // Finale CTA
+  ];
+  const rippleEls = clicks.map((c) => {
+    const d = document.createElement('div');
+    d.className = 'ripple';
+    d.style.left = c.x + 'px';
+    d.style.top = c.y + 'px';
+    d.style.borderColor = c.color;
+    rippleWrap.appendChild(d);
+    return { el: d, ...c };
+  });
+
+  // Cursor path waypoints
+  const cursorWaypoints = [
+    { t: 6.2, x: 1180, y: 920 },
+    { t: 8.9, x: 640, y: 410 },
+    { t: 10.2, x: 460, y: 545 },
+    { t: 14.0, x: 355, y: 742 },
+    { t: 15.6, x: 640, y: 848 },
+    { t: 20.5, x: 1320, y: 880 },
+    { t: 29.8, x: 965, y: 846 },
+    { t: 32.0, x: 320, y: 470 },
+    { t: 35.5, x: 525, y: 736 },
+    { t: 43.2, x: 1200, y: 820 },
+    { t: 49.2, x: 965, y: 515 },
+    { t: 50.6, x: 965, y: 635 },
+    { t: 54.3, x: 1525, y: 575 },
+    { t: 59.7, x: 465, y: 492 },
+    { t: 70.5, x: 1350, y: 880 },
+    { t: 85.9, x: 960, y: 800 },
+  ];
+
+  const wipes = [5.85, 19.85, 31.35, 42.85, 57.85, 70.85, 81.35];
+
+  const chapterHud = [
+    { s: 0, e: 6, show: false },
+    { s: 6, e: 20, show: true, step: 'STEP 01 OF 06', sub: 'Self-Onboarding in 60 Seconds', role: 'SCHOOL OWNER', dot: '#f59e0b' },
+    { s: 20, e: 31.5, show: true, step: 'STEP 02 OF 06', sub: 'Branding, Classes, Grading & Fees', role: 'SCHOOL OWNER', dot: '#2563eb' },
+    { s: 31.5, e: 43, show: true, step: 'STEP 03 OF 06', sub: 'Online Admissions, Tours & Offer Letter', role: 'PROSPECTIVE PARENT', dot: '#10b981' },
+    { s: 43, e: 58, show: true, step: 'STEP 04 OF 06', sub: 'Results, CBT Exams, e-Learning & Fees', role: 'STUDENT & PARENT', dot: '#2563eb' },
+    { s: 58, e: 71, show: true, step: 'STEP 05 OF 06', sub: 'Staff Approval, Anti-Cheat QR & Safeguarding', role: 'STAFF & GATE SECURITY', dot: '#e11d48' },
+    { s: 71, e: 81.5, show: true, step: 'STEP 06 OF 06', sub: 'Bursary Ledger, Offline Sync, CRM & Brief', role: 'BURSAR & PROPRIETOR', dot: '#10b981' },
+    { s: 81.5, e: 90.1, show: false },
+  ];
+
+  function typeSlice(str, t, start, dur) {
+    const p = clamp((t - start) / dur);
+    return str.slice(0, Math.round(str.length * p));
+  }
+
+  function showChapter(id, active) {
+    const el = $(id);
+    if (active) el.classList.add('active');
+    else el.classList.remove('active');
+  }
+
+  window.__setTime = function (rawT) {
+    const t = clamp(rawT, 0, TOTAL);
+    $('progress-fill').style.width = ((t / TOTAL) * 100).toFixed(2) + '%';
+
+    // Subtle parallax grid drift
+    $('bg-grid').style.transform = `translate(${(-t * 1.6) % 38}px, ${(-t * 0.9) % 38}px)`;
+
+    // Top HUD
+    const hMeta = chapterHud.find((c) => t >= c.s && t < c.e) || chapterHud[0];
+    $('hud').style.opacity = hMeta.show ? String(eOut((t - hMeta.s) / 0.5)) : '0';
+    if (hMeta.show) {
+      $('hud-step').textContent = hMeta.step;
+      $('hud-sub').textContent = hMeta.sub;
+      $('hud-role-val').textContent = hMeta.role;
+      $('hud-dot').style.background = hMeta.dot;
+    }
+
+    // Active chapter visibility
+    showChapter('ch0', t < 6.0);
+    showChapter('ch1', t >= 6.0 && t < 20.0);
+    showChapter('ch2', t >= 20.0 && t < 31.5);
+    showChapter('ch3', t >= 31.5 && t < 43.0);
+    showChapter('ch4', t >= 43.0 && t < 58.0);
+    showChapter('ch5', t >= 58.0 && t < 71.0);
+    showChapter('ch6', t >= 71.0 && t < 81.5);
+    showChapter('ch7', t >= 81.5);
+
+    // CHAPTER 0 (0 - 6s)
+    if (t < 6.0) {
+      const pS = eBack(t / 1.4);
+      const rotY = (1 - eOut(t / 1.6)) * 68;
+      $('ch0-shield').style.transform = `scale(${0.45 + 0.55 * pS}) rotateY(${rotY}deg)`;
+      $('ch0-shield').style.opacity = String(eOut(t / 0.5));
+      $('ch0-kicker').style.opacity = String(eOut((t - 0.6) / 0.6));
+      $('ch0-title').style.opacity = String(eOut((t - 0.9) / 0.7));
+      $('ch0-title').style.transform = `translateY(${(1 - eOut((t - 0.9) / 0.7)) * 40}px)`;
+      $('ch0-sub').style.opacity = String(eOut((t - 1.6) / 0.7));
+      $('ch0-sub').style.transform = `translateY(${(1 - eOut((t - 1.6) / 0.7)) * 24}px)`;
+      $('ch0-pills').style.opacity = String(eOut((t - 2.3) / 0.7));
+      const exitZoom = 1 + eIO((t - 4.9) / 1.1) * 0.14;
+      $('ch0-wrap').style.transform = `scale(${exitZoom})`;
+    }
+
+    // CHAPTER 1 (6 - 20s)
+    if (t >= 6.0 && t < 20.0) {
+      const lt = t - 6.0;
+      const enter = eOut(lt / 0.95);
+      const launched = t >= 15.85;
+      const winRotY = launched ? -10 : (1 - enter) * 16 + Math.sin(lt * 0.45) * 1.4;
+      const winScale = launched ? 0.92 : 0.9 + 0.1 * enter;
+      const winTx = launched ? -26 : 0;
+      $('ch1-win').style.transform = `translateX(${winTx}px) rotateY(${winRotY}deg) scale(${winScale})`;
+      $('ch1-win').style.opacity = String(eOut(lt / 0.4));
+
+      // Growth plan selected at 9.2s
+      const selGrowth = t >= 9.2;
+      $('ch1-plan-growth').style.borderColor = selGrowth ? '#f59e0b' : '#cbd5e1';
+      $('ch1-plan-growth').style.background = selGrowth ? '#fffbeb' : '#ffffff';
+      $('ch1-plan-growth').style.boxShadow = selGrowth ? '0 0 0 4px rgba(245,158,11,0.22)' : 'none';
+      $('ch1-plan-badge').textContent = selGrowth ? 'SELECTED ✓' : 'Popular';
+
+      // Live typing
+      const nameStr = typeSlice('Crownridge Montessori & College', t, 10.2, 2.3);
+      $('ch1-school-txt').textContent = nameStr;
+      $('ch1-caret-1').style.opacity = (t >= 10.0 && t < 13.0 && Math.floor(t * 4) % 2 === 0) ? '1' : '0';
+      $('ch1-school-box').classList.toggle('focused', t >= 10.0 && t < 13.0);
+      $('ch1-slug-txt').textContent = 'school.apexium.com.ng/s/' + typeSlice('crownridge', t, 10.6, 1.4);
+      $('ch1-email-txt').textContent = typeSlice('owner@crownridge.edu.ng', t, 12.1, 1.5);
+
+      // Unified campus selected at 14.3s
+      const selUni = t >= 14.3;
+      $('ch1-preset-uni').style.borderColor = selUni ? '#2563eb' : '#cbd5e1';
+      $('ch1-preset-uni').style.background = selUni ? '#eff6ff' : '#ffffff';
+
+      // Submit feedback
+      $('ch1-submit-txt').textContent = launched ? '✓ School Launched Successfully!' : 'Create & Launch My School (90 Days Free) →';
+      $('ch1-submit').style.background = launched ? 'linear-gradient(135deg,#10b981,#059669)' : '';
+      $('ch1-submit').style.color = launched ? '#ffffff' : '#0f172a';
+
+      // Trio launch reveal
+      const tp = eOut((t - 15.9) / 0.85);
+      $('ch1-trio').style.opacity = String(tp);
+      $('ch1-trio').style.transform = `translateY(${(1 - tp) * 34}px)`;
+    }
+
+    // CHAPTER 2 (20 - 31.5s)
+    if (t >= 20.0 && t < 31.5) {
+      const lt = t - 20.0;
+      $('ch2-win').style.transform = `rotateY(${(1 - eOut(lt / 0.85)) * -12 + 3}deg)`;
+      $('ch2-copy').style.opacity = String(eOut((lt - 0.3) / 0.7));
+      $('ch2-copy').style.transform = `translateY(${(1 - eOut((lt - 0.3) / 0.7)) * 28}px)`;
+
+      // Uploads snapping in
+      [1, 2, 3].forEach((n, idx) => {
+        const done = t >= 21.4 + idx * 0.75;
+        $('ch2-up-' + n).style.borderStyle = done ? 'solid' : 'dashed';
+        $('ch2-up-' + n).style.borderColor = done ? '#10b981' : '#cbd5e1';
+        $('ch2-up-' + n).style.background = done ? '#ecfdf5' : '#f8fafc';
+        $('ch2-up-' + n + '-st').textContent = done ? 'Uploaded ✓' : 'Uploading...';
+        $('ch2-up-' + n + '-st').style.color = done ? '#047857' : '#64748b';
+        $('ch2-up-' + n + '-st').style.fontWeight = done ? '800' : '600';
+      });
+
+      // Grading meter animating
+      const gm = eOut((t - 23.8) / 1.1);
+      $('ch2-ca1').style.width = (20 * gm).toFixed(1) + '%';
+      $('ch2-ca2').style.width = (20 * gm).toFixed(1) + '%';
+      $('ch2-ex').style.width = (60 * gm).toFixed(1) + '%';
+
+      const pub = t >= 30.2;
+      $('ch2-pub-btn').textContent = pub ? 'Published ✓' : 'Publish Live';
+      $('ch2-pub-btn').style.background = pub ? '#059669' : '#0f1d33';
+    }
+
+    // CHAPTER 3 (31.5 - 43s)
+    if (t >= 31.5 && t < 43.0) {
+      const lt = t - 31.5;
+      $('ch3-form-win').style.transform = `rotateY(${(1 - eOut(lt / 0.85)) * 14 + 4}deg)`;
+      $('ch3-name-txt').textContent = typeSlice('Zainab Adeyemi', t, 32.3, 1.8);
+      $('ch3-caret').style.opacity = (t >= 32.1 && t < 34.8 && Math.floor(t * 4) % 2 === 0) ? '1' : '0';
+
+      const sub = t >= 35.8;
+      $('ch3-submit-btn').textContent = sub ? 'Application Submitted ✓' : 'Submit Application →';
+      $('ch3-submit-btn').style.background = sub ? 'linear-gradient(135deg,#10b981,#059669)' : '';
+      $('ch3-submit-btn').style.color = sub ? '#fff' : '#0f172a';
+
+      const rp = eOut((t - 36.0) / 0.75);
+      $('ch3-ref-card').style.opacity = String(rp);
+      $('ch3-ref-card').style.transform = `translateY(${(1 - rp) * 32}px) rotateY(-4deg)`;
+
+      const lp = eOut((t - 38.6) / 0.85);
+      $('ch3-letter').style.opacity = String(lp);
+      $('ch3-letter').style.transform = `translateY(${(1 - lp) * 36}px) rotateY(-3deg)`;
+      if (t >= 38.6) {
+        $('ch3-step3').style.background = '#fef3c7';
+        $('ch3-step3').style.color = '#92400e';
+        $('ch3-step3').textContent = '3. Admitted ✓';
+      } else {
+        $('ch3-step3').style.background = '#f1f5f9';
+        $('ch3-step3').style.color = '#64748b';
+        $('ch3-step3').textContent = '3. Enrol';
+      }
+    }
+
+    // CHAPTER 4 (43 - 58s)
+    if (t >= 43.0 && t < 58.0) {
+      const lt = t - 43.0;
+      const e1 = eOut(lt / 0.7), e2 = eOut((lt - 0.35) / 0.7), e3 = eOut((lt - 0.7) / 0.7);
+      $('ch4-report').style.opacity = String(e1);
+      $('ch4-report').style.transform = `translateY(${(1 - e1) * 40}px) rotateY(4deg)`;
+      $('ch4-cbt').style.opacity = String(e2);
+      $('ch4-cbt').style.transform = `translateY(${(1 - e2) * 40}px)`;
+      $('ch4-fees').style.opacity = String(e3);
+      $('ch4-fees').style.transform = `translateY(${(1 - e3) * 40}px) rotateY(-4deg)`;
+
+      // Animated report bars
+      const bp = eOut((t - 44.0) / 1.4);
+      $('ch4-bar-1').style.width = (94 * bp).toFixed(1) + '%';
+      $('ch4-bar-2').style.width = (88 * bp).toFixed(1) + '%';
+      $('ch4-bar-3').style.width = (91 * bp).toFixed(1) + '%';
+      $('ch4-bar-4').style.width = (96 * bp).toFixed(1) + '%';
+
+      // Live CBT countdown
+      const secsLeft = Math.max(0, 48 - Math.floor(Math.max(0, t - 47.0)));
+      $('ch4-timer').textContent = '14:' + String(secsLeft).padStart(2, '0');
+
+      const optB = t >= 49.5;
+      $('ch4-opt-b').style.borderColor = optB ? '#2563eb' : '#cbd5e1';
+      $('ch4-opt-b').style.background = optB ? '#eff6ff' : '#ffffff';
+
+      const sp = eOut((t - 50.9) / 0.65);
+      $('ch4-cbt-score').style.opacity = String(sp);
+      $('ch4-cbt-score').style.transform = `scale(${0.92 + 0.08 * sp})`;
+
+      const payDone = t >= 54.6;
+      $('ch4-pay-btn').textContent = payDone ? 'Payment Confirmed ✓' : 'Pay Online via Paystack';
+      $('ch4-pay-btn').style.background = payDone ? 'linear-gradient(135deg,#10b981,#059669)' : '';
+      $('ch4-pay-btn').style.color = payDone ? '#fff' : '#0f172a';
+      const rcpP = eOut((t - 54.8) / 0.65);
+      $('ch4-receipt').style.opacity = String(rcpP);
+      $('ch4-receipt').style.transform = `translateY(${(1 - rcpP) * 24}px)`;
+    }
+
+    // CHAPTER 5 (58 - 71s)
+    if (t >= 58.0 && t < 71.0) {
+      const lt = t - 58.0;
+      const e1 = eOut(lt / 0.7), e2 = eOut((lt - 0.25) / 0.7), e3 = eOut((lt - 0.5) / 0.7);
+      $('ch5-staff').style.opacity = String(e1);
+      $('ch5-staff').style.transform = `translateY(${(1 - e1) * 38}px) rotateY(4deg)`;
+      $('ch5-kiosk').style.opacity = String(e2);
+      $('ch5-kiosk').style.transform = `translateY(${(1 - e2) * 38}px)`;
+      $('ch5-parent').style.opacity = String(e3);
+      $('ch5-parent').style.transform = `translateY(${(1 - e3) * 38}px) rotateY(-4deg)`;
+
+      const appDone = t >= 60.0;
+      $('ch5-st-badge').textContent = appDone ? 'Approved ✓' : 'Pending';
+      $('ch5-st-badge').className = appDone ? 'tag tag-emerald' : 'tag tag-gold';
+      $('ch5-approve-btn').textContent = appDone ? 'Active Editor' : 'Approve Access';
+      $('ch5-approve-btn').style.background = appDone ? '#059669' : '#0f1d33';
+
+      // Pulse radar ring
+      const pulse = (lt * 0.9) % 1;
+      $('ch5-radar').style.transform = `scale(${1 + pulse * 0.35})`;
+      $('ch5-radar').style.opacity = String((1 - pulse) * 0.75);
+
+      const alertP = eOut((t - 63.0) / 0.75);
+      $('ch5-alert').style.transform = `scale(${0.94 + 0.06 * alertP})`;
+    }
+
+    // CHAPTER 6 (71 - 81.5s)
+    if (t >= 71.0 && t < 81.5) {
+      const lt = t - 71.0;
+      ['ch6-t1', 'ch6-t2', 'ch6-t3', 'ch6-t4', 'ch6-t5'].forEach((id, i) => {
+        const ep = eOut((lt - i * 0.16) / 0.65);
+        $(id).style.opacity = String(ep);
+        $(id).style.transform = `translateY(${(1 - ep) * 34}px)`;
+      });
+      const gp = eOut((lt - 0.3) / 1.8);
+      const pct = 96.4 * gp;
+      $('ch6-pct').textContent = pct.toFixed(1) + '%';
+      $('ch6-arc').setAttribute('stroke-dashoffset', String(565.5 * (1 - pct / 100)));
+    }
+
+    // CHAPTER 7 (81.5 - 90s)
+    if (t >= 81.5) {
+      const lt = t - 81.5;
+      const wp = eOut(lt / 0.9);
+      $('ch7-wrap').style.opacity = String(wp);
+      $('ch7-wrap').style.transform = `scale(${0.92 + 0.08 * wp})`;
+      $('ch7-crest').style.transform = `rotateY(${(1 - eOut(lt / 1.2)) * 55}deg)`;
+    }
+
+    // Diagonal light wipe across chapter cuts
+    let wipeAlpha = 0, wipeX = -600;
+    for (const wt of wipes) {
+      if (Math.abs(t - wt) < 0.38) {
+        const p = (t - (wt - 0.38)) / 0.76;
+        wipeAlpha = Math.sin(p * Math.PI) * 0.95;
+        wipeX = -420 + p * 2760;
+      }
+    }
+    $('wipe').style.opacity = String(wipeAlpha);
+    $('wipe-beam').style.left = wipeX + 'px';
+
+    // Confetti burst on school launch (15.85s) & finale CTA (86.2s)
+    const burstTime = t >= 86.2 ? t - 86.2 : (t >= 15.85 ? t - 15.85 : -1);
+    const originX = t >= 86.2 ? 960 : 640;
+    const originY = t >= 86.2 ? 790 : 810;
+    confPieces.forEach((cp, idx) => {
+      if (burstTime >= 0 && burstTime < 2.2) {
+        const x = originX + cp.vx * burstTime;
+        const y = originY + cp.vy * burstTime + 290 * burstTime * burstTime;
+        const op = clamp(1 - burstTime / 2.2);
+        cp.el.style.opacity = String(op);
+        cp.el.style.transform = `translate(${x}px, ${y}px) rotate(${cp.rot + burstTime * 260}deg)`;
+      } else {
+        cp.el.style.opacity = '0';
+      }
+    });
+
+    // Cursor interpolation
+    const cursorEl = $('cursor');
+    const cursorVisible = (t >= 6.4 && t < 18.0) || (t >= 28.5 && t < 31.0) || (t >= 32.0 && t < 36.8) || (t >= 48.2 && t < 55.6) || (t >= 58.8 && t < 61.2) || (t >= 84.5 && t < 88.2);
+    if (cursorVisible) {
+      let cx = 960, cy = 540;
+      for (let i = 0; i < cursorWaypoints.length - 1; i++) {
+        const a = cursorWaypoints[i], b = cursorWaypoints[i + 1];
+        if (t >= a.t && t <= b.t) {
+          const p = eIO((t - a.t) / Math.max(0.01, b.t - a.t));
+          cx = a.x + (b.x - a.x) * p;
+          cy = a.y + (b.y - a.y) * p;
+          break;
+        } else if (t > b.t) {
+          cx = b.x; cy = b.y;
+        }
+      }
+      let cScale = 1;
+      for (const c of clicks) {
+        if (Math.abs(t - c.t) < 0.14) cScale = 0.84;
+      }
+      cursorEl.style.opacity = '1';
+      cursorEl.style.transform = `translate(${cx - 4}px, ${cy - 4}px) scale(${cScale})`;
+    } else {
+      cursorEl.style.opacity = '0';
+    }
+
+    // Click Shockwave Ripples
+    rippleEls.forEach((r) => {
+      const dt = t - r.t;
+      if (dt >= 0 && dt < 0.65) {
+        const p = eOut(dt / 0.65);
+        r.el.style.opacity = String(1 - p);
+        r.el.style.transform = `scale(${0.35 + p * 1.6})`;
+      } else {
+        r.el.style.opacity = '0';
+      }
+    });
+  };
+
+  // Auto-play mode when viewed live in a browser (skip when ?capture=1)
+  const params = new URLSearchParams(window.location.search);
+  const isCapture = params.get('capture') === '1';
+  window.__setTime(0);
+
+  if (!isCapture) {
+    let start = performance.now();
+    let paused = false;
+    let offset = 0;
+
+    window.addEventListener('message', (ev) => {
+      const msg = ev.data || {};
+      if (msg.type === 'seek' && typeof msg.time === 'number') {
+        offset = msg.time;
+        start = performance.now();
+        window.__setTime(offset);
+      } else if (msg.type === 'pause') {
+        paused = true;
+        offset = ((performance.now() - start) / 1000 + offset) % TOTAL;
+      } else if (msg.type === 'play') {
+        if (paused) {
+          paused = false;
+          start = performance.now();
+        }
+      }
+    });
+
+    function loop(now) {
+      if (!paused) {
+        const cur = ((now - start) / 1000 + offset) % TOTAL;
+        window.__setTime(cur);
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage({ type: 'tick', time: cur }, '*');
+        }
+      }
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  }
+})();
+</script>
+</body>
+</html>
