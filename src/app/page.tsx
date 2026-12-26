@@ -113,7 +113,7 @@ export default async function PlatformRootPage({
                 Case Studies
               </a>
               <Link href="/films" className="hover:text-white transition-colors">
-                Films
+                Walkthrough
               </Link>
               <Link href="/admin" className="hover:text-white transition-colors">
                 Staff Login
@@ -536,7 +536,7 @@ export default async function PlatformRootPage({
               </li>
               <li>
                 <Link href="/films" className="hover:text-white transition-colors">
-                  Films
+                  Walkthrough
                 </Link>
               </li>
               <li>
