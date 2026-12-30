@@ -3,6 +3,9 @@ import { getDbForSchool } from '@/lib/tenant/db';
 import { isLocalPreviewMode } from '@/lib/tenant/local-preview';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { getLedgerService } from '@/lib/ledger';
+import { getPublicAssetUrl } from '@/lib/tenant/resolve';
+import { sanitizeStudentRowForClient } from '@/lib/students/standards';
+import { computeSchoolBirthdays } from '@/lib/birthdays';
 import { StaffLoginCard, type SchoolOption } from '@/components/admin/StaffLoginCard';
 import { PendingApprovalCard } from '@/components/admin/PendingApprovalCard';
 import {
@@ -103,6 +106,7 @@ export default async function StaffAdminPage({
     crmLeadsRes,
     schoolMetaRes,
     subsRes,
+    leadershipRes,
   ] = await Promise.all([
     client
       .from('school_settings')
@@ -132,7 +136,7 @@ export default async function StaffAdminPage({
       .limit(300),
     client
       .from('staff_profiles')
-      .select('id, full_name, role_title, phone, permissions, performance_rating')
+      .select('id, user_id, full_name, role_title, phone, date_of_birth, permissions, performance_rating')
       .eq('school_id', schoolId)
       .is('deleted_at', null)
       .limit(100),
@@ -243,13 +247,13 @@ export default async function StaffAdminPage({
       .limit(50),
     client
       .from('crm_leads')
-      .select('id, email, full_name, phone, segment, tags, stage, source, last_activity_at')
+      .select('id, email, full_name, phone, date_of_birth, segment, tags, stage, source, last_activity_at')
       .eq('school_id', schoolId)
       .order('last_activity_at', { ascending: false })
       .limit(200),
     client
       .from('schools')
-      .select('status, trial_ends_at, renews_on')
+      .select('status, trial_ends_at, renews_on, timezone')
       .eq('id', schoolId)
       .maybeSingle(),
     client
@@ -258,7 +262,63 @@ export default async function StaffAdminPage({
       .eq('school_id', schoolId)
       .order('created_at', { ascending: false })
       .limit(30),
+    client
+      .from('leadership_profiles')
+      .select('id, full_name, title, email, date_of_birth, photo_path')
+      .eq('school_id', schoolId)
+      .is('deleted_at', null)
+      .limit(50),
   ]);
+
+  const sanitizedStudents: StudentRow[] = ((studentsRes.data ?? []) as Array<Record<string, unknown>>).map(
+    (row) => sanitizeStudentRowForClient(row, getPublicAssetUrl((row.photo_path as string | null) ?? null))
+  );
+
+  const staffProfilesMapped: StaffProfileView[] = ((staffProfilesRes.data ?? []) as Array<Record<string, unknown>>).map(
+    (sp) => {
+      const perms = (sp.permissions ?? {}) as Record<string, unknown>;
+      return {
+        id: String(sp.id ?? ''),
+        full_name: String(sp.full_name ?? ''),
+        role_title: String(sp.role_title ?? ''),
+        phone: String(sp.phone ?? ''),
+        date_of_birth: (sp.date_of_birth as string | null) ?? null,
+        email: typeof perms.email === 'string' ? perms.email : '',
+        permissions: perms,
+        performance_rating: Number(sp.performance_rating ?? 0),
+      };
+    }
+  );
+
+  const myStaffRecord = ((staffProfilesRes.data ?? []) as Array<Record<string, unknown>>).find(
+    (sp) => String(sp.user_id ?? '') === staff.userId
+  );
+  const myStaffDob = (myStaffRecord?.date_of_birth as string | null) ?? null;
+
+  const schoolTimezone = String(
+    (schoolMetaRes.data as { timezone?: string | null } | null)?.timezone ?? 'Africa/Lagos'
+  );
+  const schoolBirthdays = computeSchoolBirthdays({
+    timezone: schoolTimezone,
+    students: sanitizedStudents,
+    staffProfiles: staffProfilesMapped,
+    leadershipProfiles: ((leadershipRes.data ?? []) as Array<Record<string, unknown>>).map((l) => ({
+      id: String(l.id ?? ''),
+      full_name: String(l.full_name ?? ''),
+      title: String(l.title ?? ''),
+      email: String(l.email ?? ''),
+      date_of_birth: (l.date_of_birth as string | null) ?? null,
+      photo_url: getPublicAssetUrl((l.photo_path as string | null) ?? null),
+    })),
+    crmLeads: ((crmLeadsRes.data ?? []) as Array<Record<string, unknown>>).map((lead) => ({
+      id: String(lead.id ?? ''),
+      full_name: String(lead.full_name ?? ''),
+      email: String(lead.email ?? ''),
+      phone: String(lead.phone ?? ''),
+      segment: String(lead.segment ?? ''),
+      date_of_birth: (lead.date_of_birth as string | null) ?? null,
+    })),
+  });
 
   return (
     <div className="min-h-screen bg-[#faf7f0] px-4 py-8">
@@ -272,8 +332,10 @@ export default async function StaffAdminPage({
           settings={settingsRes.data as SchoolSettings}
           classes={(classesRes.data ?? []) as ClassSpec[]}
           subjects={(subjectsRes.data ?? []) as Array<{ id: string; name: string; code: string }>}
-          students={(studentsRes.data ?? []) as StudentRow[]}
-          staffProfiles={(staffProfilesRes.data ?? []) as StaffProfileView[]}
+          students={sanitizedStudents}
+          staffProfiles={staffProfilesMapped}
+          schoolBirthdays={schoolBirthdays}
+          myStaffDob={myStaffDob}
           classrooms={(classroomsRes.data ?? []) as ClassroomView[]}
           attendanceLogs={(attendanceRes.data ?? []) as AttendanceLogView[]}
           terms={sessionsTermsRes.ok ? sessionsTermsRes.data.terms : []}

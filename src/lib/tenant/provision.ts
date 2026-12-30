@@ -22,6 +22,7 @@ import {
   getRegionProfileByCountry,
   isValidTimezone,
 } from '@/lib/geo/region';
+import { normalizeIsoDateOrNull } from '@/lib/students/standards';
 import type { CurrencyCode } from '@/lib/format';
 
 export type SchoolPreset = 'unified' | 'primary' | 'secondary';
@@ -43,6 +44,7 @@ export interface ProvisionSchoolInput {
   currency_code?: CurrencyCode;
   timezone?: string;
   owner_name?: string;
+  owner_date_of_birth?: string;
   owner_password?: string;
   actorUserId?: string;
   source?: 'super_admin_wizard' | 'public_self_onboard';
@@ -560,6 +562,7 @@ export async function provisionNewSchool(
       }
     }
 
+    const ownerDob = normalizeIsoDateOrNull(input.owner_date_of_birth);
     if (ownerUserId) {
       await admin.from('school_members').upsert(
         { school_id: schoolId, user_id: ownerUserId, role: 'owner', deleted_at: null },
@@ -571,6 +574,7 @@ export async function provisionNewSchool(
         full_name: ownerName,
         role_title: 'School Owner / Proprietress',
         phone,
+        date_of_birth: ownerDob,
         is_active: true,
         permissions: {
           approval_status: 'approved',
@@ -582,6 +586,15 @@ export async function provisionNewSchool(
         },
       });
     }
+    await admin.from('leadership_profiles').insert({
+      school_id: schoolId,
+      full_name: ownerName,
+      title: 'Proprietor / Head of School',
+      bio: `Leading ${school.name} with a commitment to academic distinction and character.`,
+      email: ownerEmail,
+      date_of_birth: ownerDob,
+      sort_order: 1,
+    });
 
     await enqueueNotification({
       schoolId,

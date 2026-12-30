@@ -25,6 +25,12 @@ export const admissionSubmitSchema = z.object({
   parent_relationship: z.string().trim().min(2).max(60).default('Parent / Guardian'),
   parent_phone: e164PhoneSchema,
   parent_email: z.string().trim().email().max(160),
+  parent_date_of_birth: z
+    .string()
+    .trim()
+    .optional()
+    .default('')
+    .refine((v) => !v || /^\d{4}-\d{2}-\d{2}$/.test(v), 'Use YYYY-MM-DD format'),
   home_address: z.string().trim().min(4).max(300),
   medical_notes: z.string().trim().max(600).optional().default(''),
   consent_accepted: z.literal(true, {

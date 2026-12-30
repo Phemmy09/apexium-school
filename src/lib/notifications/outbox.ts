@@ -726,6 +726,46 @@ function renderTemplate(template: string, payload: Record<string, unknown>): Ren
         ctaUrl: admissionsUrl,
       };
     }
+    case 'birthday_greeting': {
+      const celebrantName = String(payload.celebrant_name ?? 'Valued Member');
+      const roleLabel = String(payload.role_label ?? 'School Community Member');
+      const schoolPortalUrl = schoolSlug ? `${siteUrl}/s/${schoolSlug}` : siteUrl;
+      return {
+        fromName: schoolName,
+        subject: `Happy Birthday, ${celebrantName}! Warmest Wishes from ${schoolName}`,
+        heading: `Happy Birthday, ${celebrantName}`,
+        html: `
+          <p>Dear ${escapeHtml(celebrantName)},</p>
+          <p>On behalf of the Proprietress, Management, Faculty, and entire community of <strong>${escapeHtml(schoolName)}</strong>, we extend our warmest wishes to you on your birthday.</p>
+          <div style="background:#F6F4EF;border-left:4px solid #9E2A4B;padding:16px 18px;margin:18px 0;font-family:Georgia,serif;font-size:15px;color:#132238;">
+            May this new year bring you abundant good health, joy, wisdom, and continued success in every endeavour. Thank you for being a treasured ${escapeHtml(roleLabel.toLowerCase())} of our school family.
+          </div>
+          <p style="font-size:13px;color:#4F5A69;">With warmest regards,<br/><strong>${escapeHtml(schoolName)}</strong></p>
+        `,
+        text: `Happy Birthday, ${celebrantName}!\n\nOn behalf of everyone at ${schoolName}, we wish you abundant good health, joy, wisdom, and continued success in the year ahead. Thank you for being a treasured ${roleLabel.toLowerCase()} of our school family.\n\nVisit ${schoolPortalUrl}`,
+        ctaLabel: `Visit ${schoolName}`,
+        ctaUrl: schoolPortalUrl,
+      };
+    }
+    case 'school_birthday_digest': {
+      const celebrantsList = String(payload.celebrants_list ?? '').trim();
+      const count = Number(payload.count ?? 0);
+      const adminUrl = `${siteUrl}/admin`;
+      return {
+        fromName: schoolName,
+        subject: `Today's Birthdays at ${schoolName} (${count})`,
+        heading: `Birthday Celebrations Today (${count})`,
+        html: `
+          <p>Good morning from <strong>${escapeHtml(schoolName)}</strong>.</p>
+          <p>We are celebrating <strong>${count}</strong> birthday${count === 1 ? '' : 's'} across our school community today:</p>
+          <div style="background:#F6F4EF;border:1px solid #DDD7CC;padding:14px 16px;margin:16px 0;font-size:13px;white-space:pre-line;color:#132238;">${escapeHtml(celebrantsList)}</div>
+          <p>Automated birthday wishes have been queued for celebrants with email addresses on file. Open your Staff Dashboard to view all upcoming birthdays or send personal wishes.</p>
+        `,
+        text: `Today's birthdays at ${schoolName} (${count}):\n${celebrantsList}\n\nOpen Staff Dashboard: ${adminUrl}`,
+        ctaLabel: 'Open Birthday Dashboard',
+        ctaUrl: adminUrl,
+      };
+    }
     default:
       return {
         fromName: schoolName,

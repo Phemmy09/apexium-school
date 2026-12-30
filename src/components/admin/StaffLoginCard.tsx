@@ -79,6 +79,7 @@ export function StaffLoginCard({
           full_name: String(fd.get('full_name') ?? ''),
           email: String(fd.get('email') ?? ''),
           phone: String(fd.get('phone') ?? ''),
+          date_of_birth: String(fd.get('date_of_birth') ?? ''),
           role_title: String(fd.get('role_title') ?? ''),
           requested_role: String(fd.get('requested_role') ?? 'editor'),
           password: pwd,
@@ -271,6 +272,12 @@ export function StaffLoginCard({
             <input name="full_name" placeholder="Full Name *" className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" required />
             <input type="email" name="email" placeholder="Email Address *" className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" required />
             <input name="phone" placeholder="Phone Number (080...)" className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                Date of Birth (for school birthday wishes)
+              </label>
+              <input type="date" name="date_of_birth" className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+            </div>
             <div className="grid grid-cols-2 gap-2">
               <input name="role_title" defaultValue="Teacher" placeholder="Position (e.g. Teacher)" className="rounded-lg border border-slate-300 px-3 py-2 text-sm" required />
               <select name="requested_role" defaultValue="editor" className="rounded-lg border border-slate-300 px-3 py-2 text-sm">

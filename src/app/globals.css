@@ -209,3 +209,41 @@ body {
     display: none !important;
   }
 }
+
+/* Isolated area-only printing (ID cards, Report cards, Receipts, Offer letters, QR posters) */
+@media print {
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  body {
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  body.apexium-isolated-print > *:not(#apexium-print-root) {
+    display: none !important;
+  }
+
+  body.apexium-isolated-print > #apexium-print-root {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    margin: 0 auto !important;
+    padding: 10mm !important;
+    background: #ffffff !important;
+  }
+
+  body.apexium-isolated-print > #apexium-print-root[data-print-layout="card"] {
+    display: flex !important;
+    justify-content: center !important;
+    align-items: flex-start !important;
+    padding: 12mm !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+}

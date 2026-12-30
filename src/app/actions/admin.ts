@@ -346,7 +346,7 @@ export async function enrollAdmittedApplicantAction(
   const { data: app } = await client
     .from('admission_applications')
     .select(
-      'id, application_number, student_first_name, student_last_name, student_other_name, gender, section, class_applying, parent_name, parent_phone, parent_email'
+      'id, application_number, student_first_name, student_last_name, student_other_name, date_of_birth, gender, section, class_applying, parent_name, parent_phone, parent_email, parent_date_of_birth, home_address, medical_notes'
     )
     .eq('id', applicationId)
     .eq('school_id', schoolId)
@@ -399,6 +399,10 @@ export async function enrollAdmittedApplicantAction(
       guardian_name: String(app.parent_name ?? ''),
       guardian_phone: String(app.parent_phone ?? ''),
       guardian_email: String(app.parent_email ?? ''),
+      date_of_birth: (app.date_of_birth as string | null) ?? null,
+      guardian_date_of_birth: (app.parent_date_of_birth as string | null) ?? null,
+      home_address: String(app.home_address ?? ''),
+      medical_notes: String(app.medical_notes ?? ''),
       qr_token: `QR-${admissionNumber}`,
       attendance_restricted: false,
       external_student_ref: String(app.application_number),

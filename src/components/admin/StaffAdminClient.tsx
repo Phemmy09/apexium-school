@@ -46,6 +46,8 @@ import {
 import { CrmLeadsPanel, type CrmLeadView } from '@/components/admin/CrmLeadsPanel';
 import { BillingPlanTab, type SubscriptionHistoryRow } from '@/components/admin/BillingPlanTab';
 import { ExecutiveBriefAndChecklist } from '@/components/admin/ExecutiveBriefAndChecklist';
+import { BirthdaysCelebrationPanel } from '@/components/admin/BirthdaysCelebrationPanel';
+import type { SchoolBirthdaysSummary } from '@/lib/birthdays';
 import {
   extractSavedBillingPlan,
   extractSavedRegionCurrency,
@@ -144,6 +146,8 @@ export function StaffAdminClient({
   crmLeads = [],
   schoolBilling = { status: 'active', trial_ends_at: null, renews_on: null, isSuperAdmin: false },
   subscriptions = [],
+  schoolBirthdays,
+  myStaffDob = null,
 }: {
   schoolId: string;
   schoolSlug: string;
@@ -203,6 +207,8 @@ export function StaffAdminClient({
     isSuperAdmin: boolean;
   };
   subscriptions?: SubscriptionHistoryRow[];
+  schoolBirthdays?: SchoolBirthdaysSummary;
+  myStaffDob?: string | null;
 }) {
   const billingState = getTrialBillingState(schoolBilling);
   const savedPlan = extractSavedBillingPlan(settings.portal_toggles);
@@ -378,13 +384,27 @@ export function StaffAdminClient({
       )}
 
       {tab === 'portal' && (
-        <SchoolPortalTab
-          schoolName={schoolName}
-          schoolSlug={schoolSlug}
-          classes={classes}
-          students={students}
-          onNavigateTab={(next) => setTab(next as typeof tab)}
-        />
+        <div className="space-y-6">
+          {schoolBirthdays && (
+            <BirthdaysCelebrationPanel
+              schoolName={schoolName}
+              birthdays={schoolBirthdays}
+              myDob={myStaffDob}
+              onNavigateTab={(next) => setTab(next as typeof tab)}
+            />
+          )}
+          <SchoolPortalTab
+            schoolName={schoolName}
+            schoolSlug={schoolSlug}
+            schoolMotto={settings.motto}
+            schoolLogoUrl={getPublicAssetUrl(settings.logo_path)}
+            schoolAddress={settings.campus_address}
+            schoolPhone={settings.phone_primary}
+            classes={classes}
+            students={students}
+            onNavigateTab={(next) => setTab(next as typeof tab)}
+          />
+        </div>
       )}
 
       {tab === 'results' && (

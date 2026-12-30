@@ -141,6 +141,7 @@ export function PublicOnboardForm({
           currency_code: activeRegion.currency,
           timezone: activeRegion.timezone,
           owner_name: String(fd.get('owner_name') ?? '').trim(),
+          owner_date_of_birth: String(fd.get('owner_date_of_birth') ?? '').trim(),
           leadership_email: ownerEmail,
           owner_password: pwd,
           honeypot: String(fd.get('company_fax') ?? ''),
@@ -570,6 +571,16 @@ export function PublicOnboardForm({
                 placeholder="owner@yourschool.com"
                 className={INPUT_CLASS}
                 required
+              />
+            </div>
+            <div className="min-w-0 sm:col-span-2">
+              <label className="block text-[11px] uppercase tracking-[0.14em] text-[#4F5A69] mb-1.5">
+                Head / Proprietor Date of Birth (for school birthday wishes)
+              </label>
+              <input
+                type="date"
+                name="owner_date_of_birth"
+                className={INPUT_CLASS}
               />
             </div>
             <div className="min-w-0">

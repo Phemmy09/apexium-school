@@ -24,6 +24,7 @@ import {
 } from '@/app/actions/portal-admin';
 import { QrCodeImage } from '@/components/attendance/QrCodeImage';
 import { formatLagosDate } from '@/lib/format';
+import { printElementById } from '@/lib/print';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -37,6 +38,8 @@ export interface StaffProfileView {
   phone: string;
   permissions: Record<string, unknown>;
   performance_rating: number;
+  date_of_birth?: string | null;
+  email?: string;
 }
 
 export interface ClassroomView {
@@ -357,7 +360,7 @@ export function AttendanceReportsTab({
 
       {/* 1. SCHOOL HEALTH REPORT */}
       {reportView === 'health' && (
-        <Card className="space-y-4">
+        <Card id="printable-health-report" className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <Badge variant="gold">School Health Report</Badge>
@@ -447,7 +450,18 @@ export function AttendanceReportsTab({
               </tbody>
             </table>
           </div>
-          <Button type="button" variant="dark" onClick={() => window.print()}>
+          <Button
+            type="button"
+            variant="dark"
+            data-no-print
+            className="no-print"
+            onClick={() => {
+              void printElementById('printable-health-report', {
+                title: `${schoolName} Attendance Health Report`,
+                pageStyle: 'document',
+              });
+            }}
+          >
             Share / Print Health Report
           </Button>
         </Card>
@@ -848,7 +862,7 @@ export function AttendanceReportsTab({
               </div>
             )}
 
-            <div className="mx-auto max-w-xs rounded-2xl border-4 border-red-600 p-6 bg-white space-y-2">
+            <div id="printable-gate-qr-poster" className="mx-auto max-w-xs rounded-2xl border-4 border-red-600 p-6 bg-white space-y-2 text-center">
               <QrCodeImage
                 value={gateCheckInUrl}
                 size={200}
@@ -860,8 +874,17 @@ export function AttendanceReportsTab({
                 Printed Gate Poster (Auto-Checks GPS + Device)
               </span>
             </div>
-            <Button type="button" variant="dark" onClick={() => window.print()}>
-              Print School QR Poster
+            <Button
+              type="button"
+              variant="dark"
+              onClick={() => {
+                void printElementById('printable-gate-qr-poster', {
+                  title: `${schoolName} Gate Check-In QR`,
+                  pageStyle: 'card',
+                });
+              }}
+            >
+              Print School QR Poster Only
             </Button>
           </Card>
 
@@ -872,6 +895,7 @@ export function AttendanceReportsTab({
                 {classrooms.map((room) => (
                   <div
                     key={room.id}
+                    id={`printable-classroom-qr-${room.id}`}
                     className="rounded-xl border border-slate-200 p-4 text-center space-y-2 bg-white"
                   >
                     <QrCodeImage
@@ -884,6 +908,19 @@ export function AttendanceReportsTab({
                     <span className="block font-mono text-[10px] text-slate-400">
                       {room.qr_code_token}
                     </span>
+                    <button
+                      type="button"
+                      data-no-print
+                      onClick={() => {
+                        void printElementById(`printable-classroom-qr-${room.id}`, {
+                          title: `${room.name} QR Poster`,
+                          pageStyle: 'card',
+                        });
+                      }}
+                      className="no-print text-[11px] font-bold text-[#132238] underline cursor-pointer"
+                    >
+                      Print Poster Only
+                    </button>
                   </div>
                 ))}
               </div>

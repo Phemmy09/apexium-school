@@ -39,7 +39,7 @@ export function SchoolShell({ ctx, programs, children }: SchoolShellProps) {
   return (
     <div style={{ backgroundColor: surfaceLight }} className="min-h-screen flex flex-col text-[#1D2430]">
       {/* Slim Heritage Utility Bar */}
-      <div className="bg-[#0E1A2B] border-b border-white/10 text-[10px] uppercase tracking-[0.18em] text-white/75">
+      <div className="print:hidden bg-[#0E1A2B] border-b border-white/10 text-[10px] uppercase tracking-[0.18em] text-white/75">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-end gap-5 px-4 py-2">
           <Link href={`${basePath}/admissions`} className="hover:text-white transition-colors">
             Admissions
@@ -66,7 +66,7 @@ export function SchoolShell({ ctx, programs, children }: SchoolShellProps) {
       {/* Main Editorial Header */}
       <header
         style={{ backgroundColor: surfaceDark }}
-        className="sticky top-0 z-40 border-b border-white/10 text-white"
+        className="print:hidden sticky top-0 z-40 border-b border-white/10 text-white"
       >
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-4">
           <Link href={basePath} className="flex items-center gap-3.5 min-w-0">
@@ -163,7 +163,7 @@ export function SchoolShell({ ctx, programs, children }: SchoolShellProps) {
 
       {/* Classic Heritage Footer */}
       <footer
-        className="bg-[#0F1B2D] text-white/80"
+        className="print:hidden bg-[#0F1B2D] text-white/80"
         style={{ borderTop: `2px solid ${accentClaret}` }}
       >
         <div className="mx-auto grid max-w-6xl gap-10 px-4 py-16 md:grid-cols-4">

@@ -4,6 +4,7 @@ import { getCurrentSchool, getPublicAssetUrl } from '@/lib/tenant/resolve';
 import { getDbForSchool } from '@/lib/tenant/db';
 import { schoolPortalProvider } from '@/lib/portal';
 import { formatLagosDate } from '@/lib/format';
+import { CampusBirthdayBanner } from '@/components/school/CampusBirthdayBanner';
 
 export const revalidate = 60;
 
@@ -91,6 +92,12 @@ export default async function SchoolHomePage({
 
   return (
     <div className="bg-white text-[#1D2430]">
+      <CampusBirthdayBanner
+        schoolId={school.id}
+        schoolName={school.name}
+        timezone={school.timezone}
+      />
+
       {/* 1. FULL-BLEED EDITORIAL HERO */}
       <section
         style={{ backgroundColor: surfaceDark }}

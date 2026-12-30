@@ -5,7 +5,10 @@ import { Printer, Lock, CheckCircle2 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { StudentSelfPortalPanel } from '@/components/school/StudentSelfPortalPanel';
+import { printElementById } from '@/lib/print';
 import { formatNaira } from '@/lib/format';
+import type { StudentRow } from '@/lib/ledger/types';
 
 interface FeeItemView {
   id: string;
@@ -38,6 +41,11 @@ interface PublicElearningItem {
 
 export function PortalClient({
   schoolSlug,
+  schoolName = '',
+  schoolMotto = '',
+  schoolLogoUrl = null,
+  schoolAddress = '',
+  schoolPhone = '',
   schoolCode,
   paystackEnabled,
   useResultPins,
@@ -53,6 +61,11 @@ export function PortalClient({
   initialAdmNo = '',
 }: {
   schoolSlug: string;
+  schoolName?: string;
+  schoolMotto?: string;
+  schoolLogoUrl?: string | null;
+  schoolAddress?: string;
+  schoolPhone?: string;
   schoolCode: string;
   paystackEnabled: boolean;
   useResultPins: boolean;
@@ -71,15 +84,40 @@ export function PortalClient({
   const [paying, setPaying] = useState(false);
   const [payError, setPayError] = useState('');
 
+  // Active logged-in Student Self-Service session (syncs photo & bio-data live to Report Card)
+  const [loggedInStudent, setLoggedInStudent] = useState<StudentRow | null>(null);
+
   // Native Result Checker State
   const [admNo, setAdmNo] = useState(initialAdmNo || (isLocalPreview ? 'GTS-2027-001' : ''));
   const [pinCode, setPinCode] = useState('');
   const [reportError, setReportError] = useState('');
   const [reportLoading, setReportLoading] = useState(false);
   const [reportCard, setReportCard] = useState<{
-    school: { name: string; secondary_name: string | null; motto: string; address: string; logo_url: string | null; stamp_url?: string | null; signature_url?: string | null; ca1_max: number; ca2_max: number; exam_max: number };
+    school: {
+      name: string;
+      secondary_name: string | null;
+      motto: string;
+      address: string;
+      logo_url: string | null;
+      stamp_url?: string | null;
+      signature_url?: string | null;
+      ca1_max: number;
+      ca2_max: number;
+      exam_max: number;
+      show_student_photo?: boolean;
+    };
     term: { name: string; next_term_begins_on: string | null };
-    student: { admission_number: string; full_name: string; class_name: string; arm_name: string; section: string };
+    student: {
+      admission_number: string;
+      full_name: string;
+      class_name: string;
+      arm_name: string;
+      section: string;
+      gender?: string;
+      date_of_birth?: string | null;
+      blood_group?: string;
+      photo_url?: string | null;
+    };
     scores: Array<{ subject: string; ca1: number; ca2: number; exam: number; total: number; grade: string; remark: string }>;
     average: number;
     traits?: {
@@ -115,15 +153,14 @@ export function PortalClient({
   // Receipt Lookup
   const [receiptLookup, setReceiptLookup] = useState('');
 
-  async function handleCheckResult(e: React.FormEvent) {
-    e.preventDefault();
+  async function fetchReportCard(targetAdmNo: string) {
     setReportError('');
     setReportLoading(true);
     try {
       const res = await fetch('/api/portal/results', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ school_slug: schoolSlug, admission_number: admNo, pin_code: pinCode }),
+        body: JSON.stringify({ school_slug: schoolSlug, admission_number: targetAdmNo, pin_code: pinCode }),
       });
       const json = (await res.json()) as { ok: boolean; data?: typeof reportCard; error?: { message: string } };
       if (!res.ok || !json.ok || !json.data) {
@@ -135,6 +172,11 @@ export function PortalClient({
     } finally {
       setReportLoading(false);
     }
+  }
+
+  async function handleCheckResult(e: React.FormEvent) {
+    e.preventDefault();
+    await fetchReportCard(admNo);
   }
 
   async function handleSubmitCbt(e: React.FormEvent) {
@@ -227,6 +269,27 @@ export function PortalClient({
 
   return (
     <div className="space-y-12">
+      {/* 0. PERSONAL STUDENT SELF-SERVICE PORTAL (Photo, Bio-Data, Birthdays, Docs & Smart ID Card) */}
+      <StudentSelfPortalPanel
+        schoolSlug={schoolSlug}
+        schoolMetaFallback={{
+          name: schoolName || schoolSlug,
+          motto: schoolMotto,
+          logo_url: schoolLogoUrl,
+          address: schoolAddress,
+          phone: schoolPhone,
+        }}
+        initialAdmNo={initialAdmNo}
+        onStudentChanged={(stu) => setLoggedInStudent(stu)}
+        onLoadMyResult={(stuAdm) => {
+          setAdmNo(stuAdm);
+          document.getElementById('results')?.scrollIntoView({ behavior: 'smooth' });
+          if (!useResultPins || pinCode.trim()) {
+            void fetchReportCard(stuAdm);
+          }
+        }}
+      />
+
       {/* 1. NATIVE RESULT CHECKER & PRINTABLE REPORT CARD */}
       <Card id="results" className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
@@ -264,28 +327,72 @@ export function PortalClient({
 
         {reportError && <div className="rounded-lg bg-red-50 border border-red-200 p-3 text-xs text-red-700">{reportError}</div>}
 
-        {reportCard && (
-          <div className="rounded-2xl border-2 border-amber-500 bg-white p-6 space-y-5">
+        {reportCard && (() => {
+          const sameStudentLive =
+            loggedInStudent &&
+            loggedInStudent.admission_number.toUpperCase() ===
+              reportCard.student.admission_number.toUpperCase()
+              ? loggedInStudent
+              : null;
+          const reportPhotoUrl =
+            sameStudentLive?.photo_url ?? reportCard.student.photo_url ?? null;
+          const showPhoto = (reportCard.school.show_student_photo ?? true) && Boolean(reportPhotoUrl);
+
+          return (
+          <div
+            id="printable-report-card"
+            className="rounded-2xl border-2 border-[#C4A56A] bg-white p-6 space-y-5"
+          >
             <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-4">
               <div className="flex items-center gap-3">
                 {reportCard.school.logo_url && (
-                  <img src={reportCard.school.logo_url} alt={reportCard.school.name} className="h-14 w-14 rounded-lg object-cover border border-amber-500" />
+                  <img src={reportCard.school.logo_url} alt={reportCard.school.name} className="h-14 w-14 rounded-lg object-cover border border-[#C4A56A]" />
                 )}
                 <div>
-                  <strong className="font-serif text-xl block">{reportCard.school.name}</strong>
+                  <strong className="font-serif text-xl block text-[#132238]">{reportCard.school.name}</strong>
                   <span className="text-xs text-slate-600">{reportCard.school.address} • &ldquo;{reportCard.school.motto}&rdquo;</span>
+                  <span className="block text-[10px] uppercase tracking-[0.16em] text-[#9E2A4B] font-semibold mt-0.5">
+                    Official Termly Academic Report Card &mdash; {reportCard.term.name}
+                  </span>
                 </div>
               </div>
-              <Button type="button" size="sm" variant="dark" className="print:hidden" onClick={() => window.print()}>
+              <Button
+                type="button"
+                size="sm"
+                variant="dark"
+                data-no-print
+                className="no-print print:hidden"
+                onClick={() => {
+                  void printElementById('printable-report-card', {
+                    title: `${reportCard.student.full_name} - Report Card`,
+                    pageStyle: 'document',
+                  });
+                }}
+              >
                 <Printer className="h-3.5 w-3.5" /> Print Report Card
               </Button>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs bg-slate-50 p-3 rounded-xl">
-              <div><span className="text-slate-500 block">Student</span><strong>{reportCard.student.full_name}</strong></div>
-              <div><span className="text-slate-500 block">Adm No</span><strong className="font-mono">{reportCard.student.admission_number}</strong></div>
-              <div><span className="text-slate-500 block">Class</span><strong>{reportCard.student.class_name} ({reportCard.student.arm_name})</strong></div>
-              <div><span className="text-slate-500 block">Average</span><strong className="text-emerald-700">{reportCard.average}%</strong></div>
+            <div className="flex flex-wrap sm:flex-nowrap items-center gap-4 bg-[#F6F4EF] border border-[#DDD7CC] p-3.5 rounded-xl">
+              {showPhoto && reportPhotoUrl && (
+                <img
+                  src={reportPhotoUrl}
+                  alt={reportCard.student.full_name}
+                  className="h-24 w-20 object-cover border-2 border-[#C4A56A] bg-white shrink-0"
+                />
+              )}
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs flex-1 min-w-0">
+                <div><span className="text-slate-500 block">Student</span><strong className="text-[#132238]">{reportCard.student.full_name}</strong></div>
+                <div><span className="text-slate-500 block">Adm No</span><strong className="font-mono">{reportCard.student.admission_number}</strong></div>
+                <div><span className="text-slate-500 block">Class</span><strong>{reportCard.student.class_name} ({reportCard.student.arm_name})</strong></div>
+                <div><span className="text-slate-500 block">Average</span><strong className="text-emerald-700">{reportCard.average}%</strong></div>
+                {(sameStudentLive?.gender || reportCard.student.gender) && (
+                  <div><span className="text-slate-500 block">Gender</span><strong>{sameStudentLive?.gender || reportCard.student.gender}</strong></div>
+                )}
+                {(sameStudentLive?.blood_group || reportCard.student.blood_group) && (
+                  <div><span className="text-slate-500 block">Blood Group</span><strong>{sameStudentLive?.blood_group || reportCard.student.blood_group}</strong></div>
+                )}
+              </div>
             </div>
 
             <div className="overflow-x-auto rounded-xl border border-slate-200">
@@ -364,7 +471,8 @@ export function PortalClient({
               • school.apexium.com.ng
             </p>
           </div>
-        )}
+          );
+        })()}
       </Card>
 
       {/* 2. LIVE CBT EXAMS & E-LEARNING PORTAL */}

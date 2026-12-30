@@ -4,6 +4,7 @@ import { getStaffContext } from '@/lib/auth/session';
 import { getDbForSchool } from '@/lib/tenant/db';
 import { extractAttendanceConfig, getLagosDateAndStatus } from '@/lib/attendance/security';
 import { enqueueNotification } from '@/lib/notifications/outbox';
+import { getPublicAssetUrl } from '@/lib/tenant/resolve';
 
 const scanStudentSchema = z.object({
   qr_token_or_adm: z.string().trim().min(2).max(120),
@@ -43,7 +44,7 @@ export async function POST(req: NextRequest) {
   // Match either students.qr_token or students.admission_number (case-insensitive)
   let { data: student } = await client
     .from('students')
-    .select('id, first_name, last_name, admission_number, class_name, guardian_email, qr_token')
+    .select('id, first_name, last_name, admission_number, class_name, guardian_email, qr_token, photo_path, blood_group')
     .eq('school_id', schoolId)
     .ilike('qr_token', code)
     .is('deleted_at', null)
@@ -52,7 +53,7 @@ export async function POST(req: NextRequest) {
   if (!student) {
     const byAdm = await client
       .from('students')
-      .select('id, first_name, last_name, admission_number, class_name, guardian_email, qr_token')
+      .select('id, first_name, last_name, admission_number, class_name, guardian_email, qr_token, photo_path, blood_group')
       .eq('school_id', schoolId)
       .ilike('admission_number', code)
       .is('deleted_at', null)
@@ -149,6 +150,8 @@ export async function POST(req: NextRequest) {
       student_name: studentName,
       admission_number: String(student.admission_number),
       class_name: String(student.class_name),
+      photo_url: getPublicAssetUrl((student.photo_path as string | null) ?? null),
+      blood_group: String(student.blood_group ?? ''),
       status: existing?.status && alreadyMarked ? existing.status : finalStatus,
       time_label: timeLabel,
       already_marked: alreadyMarked,

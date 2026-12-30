@@ -2,12 +2,16 @@
 
 import { Printer } from 'lucide-react';
 import { formatNaira, formatLagosDate } from '@/lib/format';
+import { printElementById } from '@/lib/print';
 import { Button } from '@/components/ui/button';
 import type { PrintableReceiptData } from '@/lib/ledger/types';
 
 export function PrintableReceipt({ receipt }: { receipt: PrintableReceiptData }) {
   return (
-    <div className="mx-auto max-w-xl my-8 bg-white border-2 border-amber-500 rounded-2xl p-8 shadow-lg print:shadow-none print:border print:my-0">
+    <div
+      id="printable-fee-receipt"
+      className="mx-auto max-w-xl my-8 bg-white border-2 border-amber-500 rounded-2xl p-8 shadow-lg print:shadow-none print:border print:my-0"
+    >
       <div className="flex items-center justify-between gap-4 border-b border-slate-200 pb-5 mb-5">
         <div className="flex items-center gap-3">
           {receipt.school_logo_url && (
@@ -104,7 +108,19 @@ export function PrintableReceipt({ receipt }: { receipt: PrintableReceiptData })
             Apexium School OS
           </a>
         </span>
-        <Button type="button" size="sm" variant="dark" className="print:hidden" onClick={() => window.print()}>
+        <Button
+          type="button"
+          size="sm"
+          variant="dark"
+          data-no-print
+          className="no-print print:hidden"
+          onClick={() => {
+            void printElementById('printable-fee-receipt', {
+              title: `Receipt ${receipt.receipt_number}`,
+              pageStyle: 'document',
+            });
+          }}
+        >
           <Printer className="h-3.5 w-3.5" /> Print / Save PDF
         </Button>
       </div>

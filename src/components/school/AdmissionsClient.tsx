@@ -88,6 +88,7 @@ export function AdmissionsClient({
       parent_relationship: String(formData.get('parent_relationship') ?? 'Parent / Guardian'),
       parent_phone: String(formData.get('parent_phone') ?? ''),
       parent_email: parentEmail,
+      parent_date_of_birth: String(formData.get('parent_date_of_birth') ?? ''),
       home_address: String(formData.get('home_address') ?? ''),
       medical_notes: String(formData.get('medical_notes') ?? ''),
       consent_accepted: formData.get('consent_accepted') === 'on',
@@ -263,6 +264,10 @@ export function AdmissionsClient({
               <div>
                 <label className="block text-xs font-semibold mb-1">Parent Email *</label>
                 <input type="email" name="parent_email" className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" required />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold mb-1">Parent / Guardian Date of Birth (Optional — for birthday wishes)</label>
+                <input type="date" name="parent_date_of_birth" className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
               </div>
               <div className="sm:col-span-2">
                 <label className="block text-xs font-semibold mb-1">Residential Address *</label>

@@ -11,6 +11,7 @@ import { enqueueNotification } from '@/lib/notifications/outbox';
 import { upsertCrmLead } from '@/lib/crm/leads';
 import { writeAuditLog } from '@/lib/security/audit';
 import { logEvent } from '@/lib/security/logger';
+import { normalizeIsoDateOrNull } from '@/lib/students/standards';
 
 export async function POST(req: NextRequest) {
   const startedAt = Date.now();
@@ -109,6 +110,7 @@ export async function POST(req: NextRequest) {
       parent_relationship: sanitizePlainText(input.parent_relationship, 60),
       parent_phone: input.parent_phone,
       parent_email: input.parent_email.toLowerCase(),
+      parent_date_of_birth: normalizeIsoDateOrNull(input.parent_date_of_birth),
       home_address: sanitizePlainText(input.home_address, 300),
       medical_notes: sanitizePlainText(input.medical_notes, 600),
       consent_accepted: true,
@@ -137,6 +139,7 @@ export async function POST(req: NextRequest) {
     email: input.parent_email.toLowerCase(),
     fullName: sanitizePlainText(input.parent_name, 120),
     phone: input.parent_phone,
+    dateOfBirth: normalizeIsoDateOrNull(input.parent_date_of_birth),
     segment: 'prospective_parent_admission',
     tags: [inserted.section, inserted.class_applying, 'admission-pending'],
     stage: 'new',

@@ -7,12 +7,14 @@ import { normalizeNigerianPhone } from '@/lib/format';
 import { writeAuditLog } from '@/lib/security/audit';
 import { enqueueNotification, getSuperAdminAlertEmail } from '@/lib/notifications/outbox';
 import { upsertCrmLead } from '@/lib/crm/leads';
+import { normalizeIsoDateOrNull } from '@/lib/students/standards';
 
 const staffSignupSchema = z.object({
   school_id: z.string().uuid('Please select a school.'),
   full_name: z.string().trim().min(2, 'Enter your full name.').max(120),
   email: z.string().trim().email('Enter a valid email address.').max(160),
   phone: z.string().trim().max(30).optional().default(''),
+  date_of_birth: z.string().trim().max(20).optional().default(''),
   role_title: z.string().trim().min(2, 'Enter your role/position.').max(80),
   requested_role: z.enum(['owner', 'bursar', 'editor']).default('editor'),
   password: z.string().min(8, 'Password must be at least 8 characters.').max(128),
@@ -73,6 +75,7 @@ export async function POST(req: NextRequest) {
   const fullName = sanitizePlainText(input.full_name, 120);
   const roleTitle = sanitizePlainText(input.role_title, 80);
   const phone = input.phone ? normalizeNigerianPhone(input.phone) : '';
+  const dateOfBirth = normalizeIsoDateOrNull(input.date_of_birth);
 
   const { data: created, error: createErr } = await admin.auth.admin.createUser({
     email,
@@ -111,6 +114,7 @@ export async function POST(req: NextRequest) {
     full_name: fullName,
     role_title: roleTitle,
     phone,
+    date_of_birth: dateOfBirth,
     is_active: false,
     permissions: {
       approval_status: 'pending',
@@ -150,6 +154,7 @@ export async function POST(req: NextRequest) {
     email,
     fullName,
     phone,
+    dateOfBirth,
     segment: 'staff_lead',
     tags: ['staff-signup', input.requested_role],
     stage: 'new',

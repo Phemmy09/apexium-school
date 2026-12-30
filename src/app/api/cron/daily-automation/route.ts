@@ -9,6 +9,7 @@ import {
   processOutboxBatch,
 } from '@/lib/notifications/outbox';
 import { formatNaira } from '@/lib/format';
+import { getMonthDayInTimezone, isBirthdayOnDate } from '@/lib/birthdays';
 
 const TRIAL_REMINDER_MILESTONES = new Set([30, 15, 10, 7, 3, 2, 1]);
 const RENEWAL_REMINDER_MILESTONES = new Set([7, 3, 1]);
@@ -42,6 +43,8 @@ export async function GET(req: NextRequest) {
   let autoRenewalsTriggered = 0;
   let tourReminders = 0;
   let feeReminders = 0;
+  let birthdayGreetings = 0;
+  let birthdayDigests = 0;
 
   async function getSchoolTierQuote(schoolId: string) {
     const [{ data: settings }, studentsRes, teachersRes] = await Promise.all([
@@ -321,7 +324,199 @@ export async function GET(req: NextRequest) {
     feeReminders += 1;
   }
 
-  // JOB 5: Retry any failed/pending outbox emails or SMS
+  // JOB 5: Multi-Tenant Daily Birthday Celebrations (Students, Staff, Leadership & Parents/Guardians)
+  const { data: allActiveSchools } = await admin
+    .from('schools')
+    .select('id, name, slug, timezone')
+    .in('status', ['active', 'trial'])
+    .limit(200);
+
+  for (const sch of allActiveSchools ?? []) {
+    const schoolId = String(sch.id);
+    const schoolName = String(sch.name ?? 'School');
+    const schoolSlug = String(sch.slug ?? '');
+    const tzNow = getMonthDayInTimezone(now, sch.timezone as string | null);
+
+    const [schSettingsRes, stuRes, stfRes, ldrRes, leadRes] = await Promise.all([
+      admin
+        .from('school_settings')
+        .select('leadership_email, contact_email')
+        .eq('school_id', schoolId)
+        .maybeSingle(),
+      admin
+        .from('students')
+        .select(
+          'id, first_name, last_name, class_name, date_of_birth, student_email, guardian_name, guardian_email, guardian_date_of_birth'
+        )
+        .eq('school_id', schoolId)
+        .is('deleted_at', null)
+        .limit(1000),
+      admin
+        .from('staff_profiles')
+        .select('id, full_name, role_title, date_of_birth, permissions')
+        .eq('school_id', schoolId)
+        .eq('is_active', true)
+        .is('deleted_at', null)
+        .limit(300),
+      admin
+        .from('leadership_profiles')
+        .select('id, full_name, title, email, date_of_birth')
+        .eq('school_id', schoolId)
+        .is('deleted_at', null)
+        .limit(50),
+      admin
+        .from('crm_leads')
+        .select('id, full_name, email, segment, date_of_birth, unsubscribed')
+        .eq('school_id', schoolId)
+        .eq('unsubscribed', false)
+        .not('date_of_birth', 'is', null)
+        .limit(500),
+    ]);
+
+    const sentEmailsToday = new Set<string>();
+    const digestLines: string[] = [];
+
+    const sendWish = async (opts: {
+      key: string;
+      email: string;
+      name: string;
+      roleLabel: string;
+    }) => {
+      const cleanEmail = opts.email.trim().toLowerCase();
+      if (!cleanEmail || !cleanEmail.includes('@') || sentEmailsToday.has(`${opts.name}:${cleanEmail}`)) {
+        return;
+      }
+      sentEmailsToday.add(`${opts.name}:${cleanEmail}`);
+      await enqueueNotification({
+        schoolId,
+        channel: 'email',
+        recipient: cleanEmail,
+        template: 'birthday_greeting',
+        payload: {
+          school_name: schoolName,
+          school_slug: schoolSlug,
+          celebrant_name: opts.name,
+          role_label: opts.roleLabel,
+        },
+        idempotencyKey: `birthday:${schoolId}:${opts.key}:${tzNow.year}`,
+        sendNow: true,
+      });
+      birthdayGreetings += 1;
+    };
+
+    for (const s of stuRes.data ?? []) {
+      const studentName = `${String(s.first_name ?? '')} ${String(s.last_name ?? '')}`.trim();
+      if (isBirthdayOnDate(s.date_of_birth as string | null, tzNow.year, tzNow.month, tzNow.day)) {
+        digestLines.push(`• ${studentName} (Student — ${String(s.class_name ?? '')})`);
+        if (s.student_email) {
+          await sendWish({
+            key: `stu:${s.id}:self`,
+            email: String(s.student_email),
+            name: studentName,
+            roleLabel: 'Student',
+          });
+        }
+        if (s.guardian_email) {
+          await sendWish({
+            key: `stu:${s.id}:guardian`,
+            email: String(s.guardian_email),
+            name: studentName,
+            roleLabel: 'Student',
+          });
+        }
+      }
+
+      if (
+        s.guardian_name &&
+        isBirthdayOnDate(s.guardian_date_of_birth as string | null, tzNow.year, tzNow.month, tzNow.day)
+      ) {
+        digestLines.push(`• ${String(s.guardian_name)} (Parent / Guardian)`);
+        if (s.guardian_email) {
+          await sendWish({
+            key: `grd:${s.id}`,
+            email: String(s.guardian_email),
+            name: String(s.guardian_name),
+            roleLabel: 'Parent / Guardian',
+          });
+        }
+      }
+    }
+
+    for (const st of stfRes.data ?? []) {
+      if (!isBirthdayOnDate(st.date_of_birth as string | null, tzNow.year, tzNow.month, tzNow.day)) {
+        continue;
+      }
+      const staffName = String(st.full_name ?? '').trim();
+      const roleTitle = String(st.role_title ?? 'Staff Member');
+      digestLines.push(`• ${staffName} (Staff — ${roleTitle})`);
+      const perms = (st.permissions ?? {}) as Record<string, unknown>;
+      const staffEmail = typeof perms.email === 'string' ? perms.email : '';
+      if (staffEmail) {
+        await sendWish({
+          key: `stf:${st.id}`,
+          email: staffEmail,
+          name: staffName,
+          roleLabel: roleTitle,
+        });
+      }
+    }
+
+    for (const ldr of ldrRes.data ?? []) {
+      if (!isBirthdayOnDate(ldr.date_of_birth as string | null, tzNow.year, tzNow.month, tzNow.day)) {
+        continue;
+      }
+      const ldrName = String(ldr.full_name ?? '').trim();
+      const ldrTitle = String(ldr.title ?? 'School Leadership');
+      digestLines.push(`• ${ldrName} (Leadership — ${ldrTitle})`);
+      if (ldr.email) {
+        await sendWish({
+          key: `ldr:${ldr.id}`,
+          email: String(ldr.email),
+          name: ldrName,
+          roleLabel: ldrTitle,
+        });
+      }
+    }
+
+    for (const lead of leadRes.data ?? []) {
+      if (!isBirthdayOnDate(lead.date_of_birth as string | null, tzNow.year, tzNow.month, tzNow.day)) {
+        continue;
+      }
+      const leadEmail = String(lead.email ?? '').trim().toLowerCase();
+      const leadName = String(lead.full_name ?? '').trim();
+      if (!leadName || !leadEmail) continue;
+      if (Array.from(sentEmailsToday).some((k) => k.endsWith(`:${leadEmail}`))) continue;
+      digestLines.push(`• ${leadName} (Community Member)`);
+      await sendWish({
+        key: `lead:${lead.id}`,
+        email: leadEmail,
+        name: leadName,
+        roleLabel: 'School Community Member',
+      });
+    }
+
+    const adminEmail = String(
+      schSettingsRes.data?.leadership_email || schSettingsRes.data?.contact_email || ''
+    ).trim().toLowerCase();
+    if (digestLines.length > 0 && adminEmail) {
+      await enqueueNotification({
+        schoolId,
+        channel: 'email',
+        recipient: adminEmail,
+        template: 'school_birthday_digest',
+        payload: {
+          school_name: schoolName,
+          count: digestLines.length,
+          celebrants_list: digestLines.join('\n'),
+        },
+        idempotencyKey: `birthday_digest:${schoolId}:${tzNow.dateIso}`,
+        sendNow: true,
+      });
+      birthdayDigests += 1;
+    }
+  }
+
+  // JOB 6: Retry any failed/pending outbox emails or SMS
   const outboxProcessed = await processOutboxBatch(25);
 
   return NextResponse.json({
@@ -334,6 +529,8 @@ export async function GET(req: NextRequest) {
       autoRenewalsTriggered,
       tourReminders,
       feeReminders,
+      birthdayGreetings,
+      birthdayDigests,
       outboxProcessed,
     },
   });

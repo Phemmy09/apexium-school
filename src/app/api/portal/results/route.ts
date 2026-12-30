@@ -44,7 +44,7 @@ export async function POST(req: NextRequest) {
 
   const { data: student } = await db
     .from('students')
-    .select('id, admission_number, first_name, last_name, class_name, arm_name, section, photo_path')
+    .select('id, admission_number, first_name, other_name, last_name, gender, date_of_birth, blood_group, class_name, arm_name, section, photo_path')
     .eq('school_id', schoolId)
     .eq('admission_number', parsed.data.admission_number.toUpperCase())
     .is('deleted_at', null)
@@ -162,9 +162,10 @@ export async function POST(req: NextRequest) {
   }>).find((b) => avg >= b.min_score && avg <= b.max_score);
 
   const showFirst = Boolean(ctx.settings.portal_toggles?.show_first_name_first);
+  const middle = typeof student.other_name === 'string' && student.other_name.trim() ? ` ${student.other_name.trim()}` : '';
   const fullName = showFirst
-    ? `${student.first_name} ${student.last_name}`
-    : `${student.last_name} ${student.first_name}`;
+    ? `${student.first_name}${middle} ${student.last_name}`
+    : `${student.last_name} ${student.first_name}${middle}`;
 
   return NextResponse.json({
     ok: true,
@@ -189,6 +190,9 @@ export async function POST(req: NextRequest) {
         class_name: student.class_name,
         arm_name: student.arm_name,
         section: student.section,
+        gender: student.gender ?? '',
+        date_of_birth: student.date_of_birth ?? null,
+        blood_group: student.blood_group ?? '',
         photo_url: getPublicAssetUrl(student.photo_path as string | null),
       },
       scores: rows,

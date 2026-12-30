@@ -14,6 +14,7 @@ import {
   getLagosDateAndStatus,
   type AttendanceSecurityConfig,
 } from '@/lib/attendance/security';
+import { normalizeIsoDateOrNull } from '@/lib/students/standards';
 import type { ActionResult, PortalOtherToggles } from '@/types/database';
 import type { InventoryItemRow, ExpenseRow } from '@/lib/ledger/types';
 
@@ -29,6 +30,7 @@ export async function addStudentAction(input: {
   admission_number?: string;
   first_name: string;
   last_name: string;
+  other_name?: string;
   gender: 'Female' | 'Male';
   section: string;
   class_name: string;
@@ -36,6 +38,15 @@ export async function addStudentAction(input: {
   guardian_name?: string;
   guardian_phone?: string;
   guardian_email?: string;
+  date_of_birth?: string | null;
+  guardian_date_of_birth?: string | null;
+  blood_group?: string;
+  genotype?: string;
+  home_address?: string;
+  medical_notes?: string;
+  emergency_contact_phone?: string;
+  student_email?: string;
+  photo_path?: string | null;
 }): Promise<ActionResult<{ id: string; admission_number: string }>> {
   const staff = await getStaffContext();
   if (!staff || !['owner', 'bursar', 'editor'].includes(staff.role)) {
@@ -43,9 +54,17 @@ export async function addStudentAction(input: {
   }
 
   const { client, schoolId } = await getDbForSchool(staff.schoolId);
-  const admNo = (input.admission_number?.trim() || `GTS-${new Date().getFullYear()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`).toUpperCase();
+  const slugPrefix =
+    staff.schoolSlug
+      .split('-')
+      .map((p) => p[0] ?? '')
+      .join('')
+      .toUpperCase()
+      .slice(0, 4) || 'SCH';
+  const admNo = (input.admission_number?.trim() || `${slugPrefix}-${new Date().getFullYear()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`).toUpperCase();
   const qrToken = `QR-${admNo}`;
   const phone = input.guardian_phone ? normalizeNigerianPhone(input.guardian_phone) : '';
+  const emergPhone = input.emergency_contact_phone ? normalizeNigerianPhone(input.emergency_contact_phone) : '';
 
   const { data, error } = await client
     .from('students')
@@ -54,13 +73,23 @@ export async function addStudentAction(input: {
       admission_number: admNo,
       first_name: sanitizePlainText(input.first_name, 100),
       last_name: sanitizePlainText(input.last_name, 100),
+      other_name: sanitizePlainText(input.other_name || '', 100),
       gender: input.gender,
       section: sanitizePlainText(input.section, 100),
       class_name: sanitizePlainText(input.class_name, 60),
       arm_name: sanitizePlainText(input.arm_name || 'A', 20),
       guardian_name: sanitizePlainText(input.guardian_name || '', 120),
       guardian_phone: phone,
-      guardian_email: sanitizePlainText(input.guardian_email || '', 160),
+      guardian_email: sanitizePlainText(input.guardian_email || '', 160).toLowerCase(),
+      date_of_birth: normalizeIsoDateOrNull(input.date_of_birth),
+      guardian_date_of_birth: normalizeIsoDateOrNull(input.guardian_date_of_birth),
+      blood_group: sanitizePlainText(input.blood_group || '', 10),
+      genotype: sanitizePlainText(input.genotype || '', 10),
+      home_address: sanitizePlainText(input.home_address || '', 300),
+      medical_notes: sanitizePlainText(input.medical_notes || '', 500),
+      emergency_contact_phone: emergPhone,
+      student_email: sanitizePlainText(input.student_email || '', 160).toLowerCase(),
+      photo_path: input.photo_path ?? null,
       qr_token: qrToken,
       attendance_restricted: false,
       status: 'active',
@@ -81,6 +110,7 @@ export async function addStudentAction(input: {
   });
 
   revalidatePath('/admin');
+  revalidatePath(`/s/${staff.schoolSlug}`, 'layout');
   return { ok: true, data: { id: String(data.id), admission_number: String(data.admission_number) } };
 }
 
@@ -88,12 +118,22 @@ export async function updateStudentAction(input: {
   student_id: string;
   first_name: string;
   last_name: string;
+  other_name?: string;
   gender: 'Female' | 'Male';
   section: string;
   class_name: string;
   arm_name: string;
   guardian_name: string;
   guardian_phone: string;
+  guardian_email?: string;
+  date_of_birth?: string | null;
+  guardian_date_of_birth?: string | null;
+  blood_group?: string;
+  genotype?: string;
+  home_address?: string;
+  medical_notes?: string;
+  emergency_contact_phone?: string;
+  student_email?: string;
   status: 'active' | 'graduated' | 'withdrawn';
 }): Promise<ActionResult<{ updated: boolean }>> {
   const staff = await getStaffContext();
@@ -103,19 +143,34 @@ export async function updateStudentAction(input: {
 
   const { client, schoolId } = await getDbForSchool(staff.schoolId);
   const phone = input.guardian_phone ? normalizeNigerianPhone(input.guardian_phone) : '';
+  const emergPhone = input.emergency_contact_phone ? normalizeNigerianPhone(input.emergency_contact_phone) : '';
+
+  const payload: Record<string, unknown> = {
+    first_name: sanitizePlainText(input.first_name, 100),
+    last_name: sanitizePlainText(input.last_name, 100),
+    gender: input.gender,
+    section: sanitizePlainText(input.section, 100),
+    class_name: sanitizePlainText(input.class_name, 60),
+    arm_name: sanitizePlainText(input.arm_name || 'A', 20),
+    guardian_name: sanitizePlainText(input.guardian_name || '', 120),
+    guardian_phone: phone,
+    status: input.status,
+    updated_at: new Date().toISOString(),
+  };
+  if (input.other_name !== undefined) payload.other_name = sanitizePlainText(input.other_name, 100);
+  if (input.guardian_email !== undefined) payload.guardian_email = sanitizePlainText(input.guardian_email, 160).toLowerCase();
+  if (input.date_of_birth !== undefined) payload.date_of_birth = normalizeIsoDateOrNull(input.date_of_birth);
+  if (input.guardian_date_of_birth !== undefined) payload.guardian_date_of_birth = normalizeIsoDateOrNull(input.guardian_date_of_birth);
+  if (input.blood_group !== undefined) payload.blood_group = sanitizePlainText(input.blood_group, 10);
+  if (input.genotype !== undefined) payload.genotype = sanitizePlainText(input.genotype, 10);
+  if (input.home_address !== undefined) payload.home_address = sanitizePlainText(input.home_address, 300);
+  if (input.medical_notes !== undefined) payload.medical_notes = sanitizePlainText(input.medical_notes, 500);
+  if (input.emergency_contact_phone !== undefined) payload.emergency_contact_phone = emergPhone;
+  if (input.student_email !== undefined) payload.student_email = sanitizePlainText(input.student_email, 160).toLowerCase();
+
   const { error } = await client
     .from('students')
-    .update({
-      first_name: sanitizePlainText(input.first_name, 100),
-      last_name: sanitizePlainText(input.last_name, 100),
-      gender: input.gender,
-      section: sanitizePlainText(input.section, 100),
-      class_name: sanitizePlainText(input.class_name, 60),
-      arm_name: sanitizePlainText(input.arm_name || 'A', 20),
-      guardian_name: sanitizePlainText(input.guardian_name || '', 120),
-      guardian_phone: phone,
-      status: input.status,
-    })
+    .update(payload)
     .eq('id', input.student_id)
     .eq('school_id', schoolId);
 
@@ -132,6 +187,7 @@ export async function updateStudentAction(input: {
   });
 
   revalidatePath('/admin');
+  revalidatePath(`/s/${staff.schoolSlug}`, 'layout');
   return { ok: true, data: { updated: true } };
 }
 
@@ -1216,4 +1272,110 @@ export async function saveStudentTraitsAction(input: {
   revalidatePath('/admin');
   revalidatePath(`/s/${staff.schoolSlug}/portal`);
   return { ok: true, data: { saved: true } };
+}
+
+export async function updateStaffBirthdayAction(
+  staffProfileId: string,
+  dateOfBirth: string | null
+): Promise<ActionResult<{ saved: boolean }>> {
+  const staff = await getStaffContext();
+  if (!staff) {
+    return { ok: false, error: { code: 'FORBIDDEN', message: 'Sign in required.' } };
+  }
+  const { client, schoolId } = await getDbForSchool(staff.schoolId);
+
+  // Owners/SuperAdmins can update any staff member in their school; other staff can update only their own record.
+  if (staff.role !== 'owner' && !staff.isSuperAdmin) {
+    const { data: ownRow } = await client
+      .from('staff_profiles')
+      .select('id, user_id')
+      .eq('id', staffProfileId)
+      .eq('school_id', schoolId)
+      .maybeSingle();
+    if (!ownRow || String(ownRow.user_id ?? '') !== staff.userId) {
+      return { ok: false, error: { code: 'FORBIDDEN', message: 'You can only update your own date of birth.' } };
+    }
+  }
+
+  const dob = normalizeIsoDateOrNull(dateOfBirth);
+  const { error } = await client
+    .from('staff_profiles')
+    .update({ date_of_birth: dob, updated_at: new Date().toISOString() })
+    .eq('id', staffProfileId)
+    .eq('school_id', schoolId);
+
+  if (error) {
+    return { ok: false, error: { code: 'DB_ERROR', message: 'Could not save staff date of birth.' } };
+  }
+
+  revalidatePath('/admin');
+  revalidatePath(`/s/${staff.schoolSlug}`, 'layout');
+  return { ok: true, data: { saved: true } };
+}
+
+export async function updateMyStaffBirthdayAction(
+  dateOfBirth: string | null
+): Promise<ActionResult<{ saved: boolean }>> {
+  const staff = await getStaffContext();
+  if (!staff) {
+    return { ok: false, error: { code: 'FORBIDDEN', message: 'Sign in required.' } };
+  }
+  const { client, schoolId } = await getDbForSchool(staff.schoolId);
+  const dob = normalizeIsoDateOrNull(dateOfBirth);
+
+  const { error } = await client
+    .from('staff_profiles')
+    .update({ date_of_birth: dob, updated_at: new Date().toISOString() })
+    .eq('school_id', schoolId)
+    .eq('user_id', staff.userId);
+
+  if (error) {
+    return { ok: false, error: { code: 'DB_ERROR', message: 'Could not save your date of birth.' } };
+  }
+
+  revalidatePath('/admin');
+  revalidatePath(`/s/${staff.schoolSlug}`, 'layout');
+  return { ok: true, data: { saved: true } };
+}
+
+export async function sendManualBirthdayGreetingAction(input: {
+  recipientEmail: string;
+  celebrantName: string;
+  roleLabel: string;
+}): Promise<ActionResult<{ sent: boolean }>> {
+  const staff = await getStaffContext();
+  if (!staff || !['owner', 'editor', 'bursar'].includes(staff.role)) {
+    return { ok: false, error: { code: 'FORBIDDEN', message: 'Staff access required.' } };
+  }
+
+  const cleanEmail = input.recipientEmail.trim().toLowerCase();
+  if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    return { ok: false, error: { code: 'INVALID_EMAIL', message: 'No valid email address on file for this celebrant.' } };
+  }
+
+  const todayYear = new Date().getUTCFullYear();
+  await enqueueNotification({
+    schoolId: staff.schoolId,
+    channel: 'email',
+    recipient: cleanEmail,
+    template: 'birthday_greeting',
+    payload: {
+      school_name: staff.schoolName,
+      school_slug: staff.schoolSlug,
+      celebrant_name: sanitizePlainText(input.celebrantName, 120),
+      role_label: sanitizePlainText(input.roleLabel, 80),
+    },
+    idempotencyKey: `birthday_manual:${staff.schoolId}:${cleanEmail}:${todayYear}`,
+    sendNow: true,
+  });
+
+  await writeAuditLog({
+    schoolId: staff.schoolId,
+    actorUserId: staff.userId,
+    action: 'birthday.greeting_sent',
+    targetTable: 'notifications_outbox',
+    targetId: cleanEmail,
+  });
+
+  return { ok: true, data: { sent: true } };
 }

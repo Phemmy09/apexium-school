@@ -20,6 +20,25 @@ export interface TermRow {
   is_current: boolean;
 }
 
+export type StudentDocumentCategory =
+  | 'birth_certificate'
+  | 'medical_record'
+  | 'academic_transcript'
+  | 'identification'
+  | 'other';
+
+export interface StudentDocumentItem {
+  id: string;
+  label: string;
+  category: StudentDocumentCategory;
+  storage_path: string;
+  mime_type: string;
+  size_bytes: number;
+  uploaded_at: string;
+  uploaded_by: 'student' | 'staff';
+  signed_url?: string | null;
+}
+
 export interface StudentRow {
   id: string;
   school_id: string;
@@ -32,12 +51,23 @@ export interface StudentRow {
   class_name: string;
   arm_name: string;
   photo_path: string | null;
+  photo_url?: string | null;
   guardian_name: string;
   guardian_phone: string;
   guardian_email: string;
   qr_token: string;
   attendance_restricted: boolean;
   status: 'active' | 'graduated' | 'withdrawn';
+  date_of_birth?: string | null;
+  guardian_date_of_birth?: string | null;
+  blood_group?: string;
+  genotype?: string;
+  home_address?: string;
+  medical_notes?: string;
+  emergency_contact_phone?: string;
+  student_email?: string;
+  documents?: StudentDocumentItem[];
+  has_portal_account?: boolean;
 }
 
 export interface FeeStructureRow {

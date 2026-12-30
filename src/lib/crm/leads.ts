@@ -10,6 +10,7 @@ export interface UpsertCrmLeadInput {
   email: string;
   fullName?: string;
   phone?: string;
+  dateOfBirth?: string | null;
   segment: string;
   tags?: string[];
   stage?: LeadStage;
@@ -67,6 +68,7 @@ export async function upsertCrmLead(input: UpsertCrmLeadInput): Promise<void> {
         .update({
           full_name: input.fullName?.trim() || existing.full_name || '',
           phone: input.phone?.trim() || existing.phone || '',
+          ...(input.dateOfBirth ? { date_of_birth: input.dateOfBirth } : {}),
           segment: input.segment,
           tags: mergedTags,
           stage: input.stage ?? 'engaged',
@@ -84,6 +86,7 @@ export async function upsertCrmLead(input: UpsertCrmLeadInput): Promise<void> {
       email,
       full_name: (input.fullName ?? '').trim().slice(0, 140),
       phone: (input.phone ?? '').trim().slice(0, 40),
+      ...(input.dateOfBirth ? { date_of_birth: input.dateOfBirth } : {}),
       segment: input.segment,
       tags: cleanedTags,
       stage: input.stage ?? 'new',

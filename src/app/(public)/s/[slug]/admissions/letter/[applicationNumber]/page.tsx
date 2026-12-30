@@ -3,7 +3,7 @@ import { getCurrentSchool, getPublicAssetUrl } from '@/lib/tenant/resolve';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { formatLagosDate } from '@/lib/format';
 import { isWhiteLabelTier } from '@/lib/billing/pricing';
-import { PrintButton } from '@/components/bursary/PrintButton';
+import { PrintTriggerButton } from '@/components/ui/PrintTriggerButton';
 
 export const dynamic = 'force-dynamic';
 
@@ -50,10 +50,17 @@ export default async function AdmissionOfferLetterPage({
   return (
     <div className="mx-auto max-w-3xl px-4 py-10 space-y-6">
       <div className="print:hidden flex justify-end">
-        <PrintButton label="Print / Save Offer Letter (PDF)" />
+        <PrintTriggerButton
+          targetId="printable-offer-letter"
+          label="Print / Save Offer Letter (PDF)"
+          title={`Admission Offer Letter - ${String(app.application_number)}`}
+        />
       </div>
 
-      <article className="rounded-2xl border-2 border-amber-500/60 bg-white p-8 sm:p-12 shadow-lg space-y-6 text-slate-900">
+      <article
+        id="printable-offer-letter"
+        className="rounded-2xl border-2 border-amber-500/60 bg-white p-8 sm:p-12 shadow-lg space-y-6 text-slate-900"
+      >
         <header className="flex flex-wrap items-center gap-4 border-b-2 border-slate-900 pb-5">
           {logoUrl && (
             <img

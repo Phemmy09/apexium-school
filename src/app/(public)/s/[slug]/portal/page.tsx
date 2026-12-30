@@ -1,9 +1,10 @@
 import { notFound } from 'next/navigation';
-import { getCurrentSchool } from '@/lib/tenant/resolve';
+import { getCurrentSchool, getPublicAssetUrl } from '@/lib/tenant/resolve';
 import { getDbForSchool } from '@/lib/tenant/db';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { isLocalPreviewMode } from '@/lib/tenant/local-preview';
 import { PortalClient } from '@/components/school/PortalClient';
+import { CampusBirthdayBanner } from '@/components/school/CampusBirthdayBanner';
 
 export const revalidate = 60;
 
@@ -104,7 +105,12 @@ export default async function SchoolPortalPage({
 
   return (
     <div className="bg-[#F6F4EF] text-[#1D2430]">
-      <section className="bg-[#132238] text-white py-16 sm:py-20">
+      <CampusBirthdayBanner
+        schoolId={ctx.school.id}
+        schoolName={ctx.school.name}
+        timezone={ctx.school.timezone}
+      />
+      <section className="print:hidden bg-[#132238] text-white py-16 sm:py-20">
         <div className="mx-auto max-w-6xl px-4 space-y-3">
           <h1 className="font-serif font-normal text-4xl sm:text-5xl text-white">
             Parent &amp; Student Portal
@@ -118,6 +124,11 @@ export default async function SchoolPortalPage({
       <div className="mx-auto max-w-6xl px-4 py-14 sm:py-16">
         <PortalClient
         schoolSlug={ctx.school.slug}
+        schoolName={ctx.school.name}
+        schoolMotto={ctx.settings.motto}
+        schoolLogoUrl={getPublicAssetUrl(ctx.settings.logo_path)}
+        schoolAddress={ctx.settings.campus_address}
+        schoolPhone={ctx.settings.phone_primary}
         schoolCode={ctx.settings.school_code}
         paystackEnabled={Boolean(ctx.settings.feature_flags?.paystack_enabled)}
         useResultPins={Boolean(ctx.settings.use_result_pins)}

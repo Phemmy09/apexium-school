@@ -8,6 +8,7 @@ import {
   updatePortalTogglesAndBankAction,
   createCbtAssessmentAction,
   createElearningLessonAction,
+  updateStaffBirthdayAction,
 } from '@/app/actions/portal-admin';
 import { updateSchoolSettingsAction } from '@/app/actions/admin';
 import { getPublicAssetUrl } from '@/lib/tenant/assets';
@@ -330,6 +331,23 @@ export function ControlPanelTab({
                         <span>{perm.replace(/^can_/, '').replace(/_/g, ' ')}</span>
                       </label>
                     ))}
+                  </div>
+                  <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-2 text-xs">
+                    <label className="font-semibold text-slate-600">Date of Birth:</label>
+                    <input
+                      type="date"
+                      defaultValue={sp.date_of_birth ?? ''}
+                      onChange={async (e) => {
+                        const res = await updateStaffBirthdayAction(sp.id, e.target.value || null);
+                        setFeedback(
+                          res.ok
+                            ? `Saved date of birth for ${sp.full_name}.`
+                            : res.error.message
+                        );
+                      }}
+                      className="rounded-lg border border-slate-300 px-2.5 py-1 text-xs bg-white"
+                    />
+                    <span className="text-[11px] text-slate-500">Used for school birthday celebrations</span>
                   </div>
                 </div>
               ))}
